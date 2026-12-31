@@ -4,25 +4,20 @@ This document clarifies the build process for MDK-Predator and explains whether 
 
 ## TL;DR - Quick Answer
 
-**You only need to build the external application, NOT the entire PortaPack firmware.**
+**You build the firmware and the app together, and install both.**
 
-The build scripts (`build_portapack_app.sh`, `build_portapack_app.ps1`, `build_portapack_app_wsl.sh`) are configured to:
-1. Integrate MDK-Predator as an external application
-2. Build the application (which includes external apps via `make application` target)
-3. Generate a standalone `.ppma` file that works with existing Mayhem firmware
+A Mayhem external app is linked against absolute addresses inside the firmware.
+It works only with the firmware from the same build, even if another build has
+the same version number. So the scripts:
+1. Get the Mayhem version set in `mayhem-version.txt`
+2. Integrate MDK-Predator as an external application
+3. Build Mayhem's `ppfw` target: firmware and all apps in one `.ppfw.tar` package
+4. Label the build `v3.0.0-mdk`, so that apps from other builds stay hidden
 
-## Build Options Comparison
+## Building
 
-### Option 1: Standalone External App Build (RECOMMENDED)
-
-**What it builds:** Only the `mdk_predator.ppma` file
-
-**Advantages:**
-- ✅ Much faster (5-10 minutes vs 30-60 minutes)
-- ✅ Smaller download (no need to clone full firmware history)
-- ✅ Works with any compatible Mayhem firmware version already on your device
-- ✅ Easy to update - just replace the .ppma file
-- ✅ No risk of bricking device with custom firmware
+The Docker build is recommended because it has the compiler Mayhem expects
+(arm-none-eabi-gcc 9.2.1). Newer versions can fail to build the full firmware.
 
 **How to build:**
 ```bash
@@ -37,56 +32,12 @@ The build scripts (`build_portapack_app.sh`, `build_portapack_app.ps1`, `build_p
 ```
 
 **What happens:**
-1. Downloads Mayhem firmware source (needed for headers and build system)
+1. Downloads the pinned Mayhem firmware source
 2. Integrates MDK-Predator into `firmware/application/external/mdk_predator/`
-3. Runs `make application` to build the application (which includes external apps)
-4. Outputs `mdk_predator.ppma` file to `build/portapack/`
+3. Runs `make ppfw` to build the firmware and all apps
+4. Puts the package, `mdk_predator.conf` and `README.txt` in `build/portapack/`
 
-**Installation:**
-1. Copy `mdk_predator.ppma` to SD card `/APPS/` directory
-2. Insert SD card into PortaPack
-3. Launch from Apps menu
-4. Your existing Mayhem firmware remains unchanged
-
-### Option 2: Full Firmware Build (NOT RECOMMENDED for most users)
-
-**What it builds:** Complete PortaPack firmware image + MDK-Predator embedded
-
-**When to use:**
-- You want MDK-Predator permanently integrated into firmware
-- You're developing custom firmware modifications
-- You need to modify core firmware behavior
-
-**Disadvantages:**
-- ❌ Much slower build time (30-60 minutes)
-- ❌ Requires flashing firmware (risk of bricking)
-- ❌ More complex deployment
-- ❌ Harder to update MDK-Predator separately
-- ❌ Requires DFU mode and firmware flashing tools
-
-**How to build:**
-```bash
-cd /path/to/mayhem-firmware
-# First, integrate MDK-Predator as shown in Option 1
-# Then build full firmware instead of just external apps:
-mkdir build && cd build
-cmake ..
-make firmware  # This builds the entire firmware
-```
-
-**Installation:**
-1. Flash firmware to device using DFU mode
-2. Risk of bricking if flash fails
-3. Loses existing settings and configurations
-
-## Why External App is Better
-
-### Technical Reasons
-
-1. **Modularity**: External apps are loaded dynamically, keeping the core firmware stable
-2. **Safety**: No risk of firmware corruption or device bricking
-3. **Flexibility**: Can update MDK-Predator without touching firmware
-4. **Compatibility**: Works with official Mayhem releases and updates
+**Installation:** see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#deployment-methods).
 
 ### PortaPack External App Architecture
 
@@ -121,7 +72,7 @@ All three build scripts (`build_portapack_app.sh`, `build_portapack_app.ps1`, `b
 
 1. **Download Mayhem Firmware** (if needed)
    - Clones from: https://github.com/portapack-mayhem/mayhem-firmware
-   - Only needed for build headers and CMake configuration
+   - At the version set in `mayhem-version.txt`
    - Shallow clone (--depth 1) for faster download
 
 2. **Integrate MDK-Predator**
@@ -138,26 +89,26 @@ All three build scripts (`build_portapack_app.sh`, `build_portapack_app.ps1`, `b
 3. **Configure with CMake**
    - Sets up build environment
    - Detects ARM toolchain
-   - Configures for external apps only
 
-4. **Build Application**
-   - Runs `make application` target
-   - Compiles the application including external apps
-   - Generates `.ppma` files
+4. **Build Package**
+   - Runs `make ppfw` target
+   - Compiles the firmware and all external apps
+   - Generates the `.ppfw.tar` package
 
 5. **Copy Output**
-   - Extracts `mdk_predator.ppma` from build directory
+   - Checks that the package holds the firmware and this build of `mdk_predator.ppma`
    - Copies to `build/portapack/` with config and README
 
 ### Build Targets Explained
 
 The Mayhem firmware build system has multiple targets:
 
-- `make firmware` - Builds entire firmware (kernel + all apps)
-- `make application` - Builds the application (which includes external apps) → **USED BY OUR SCRIPTS**
+- `make firmware` - Builds the firmware image
+- `make application` - Builds the application and external apps, without the baseband images
+- `make ppfw` - Builds the firmware and all apps as one package → **USED BY OUR SCRIPTS**
 - `make clean` - Cleans build artifacts
 
-Our scripts specifically use `make application` to build the application with external apps.
+The app alone is not enough, because it works only with the firmware it was linked with.
 
 ## Integration Verification
 
@@ -292,7 +243,7 @@ compilation terminated.
 
 **Solution:** This issue is now automatically fixed by the build scripts. They will:
 1. Verify git submodules are initialized
-2. Build libopencm3 with `make TARGETS=lpc43xx` to generate `nvic.h` and other headers
+2. Build libopencm3 with `make TARGETS="lpc43xx/m0 lpc43xx/m4"` to generate `nvic.h` and other headers
 3. Verify that `nvic.h` was successfully generated
 4. Then build the application
 
@@ -311,7 +262,7 @@ Simply run your build command and the scripts will handle it:
 **Manual fix (if automatic build fails):**
 ```bash
 cd /path/to/mayhem-firmware/hackrf/firmware/libopencm3
-make TARGETS=lpc43xx
+make TARGETS="lpc43xx/m0 lpc43xx/m4"
 # Verify nvic.h was generated
 ls include/libopencm3/lpc43xx/m0/nvic.h
 ```
@@ -366,16 +317,7 @@ cmake --version  # Should show 3.16 or higher
 
 ## Summary
 
-| Aspect | External App Build | Full Firmware Build |
-|--------|-------------------|---------------------|
-| **Build Time** | 5-10 minutes | 30-60 minutes |
-| **Output Size** | ~500 KB | ~2 MB |
-| **Installation** | Copy to SD card | Flash firmware |
-| **Risk** | None | Device bricking |
-| **Updates** | Easy | Complex |
-| **Recommended** | ✅ YES | ❌ NO (for most users) |
-
-**Bottom Line:** Use the provided build scripts to create the external application. You do NOT need to build the entire firmware. The scripts are designed to build only what's necessary for a standalone `.ppma` file.
+Build the package, install the package. The `.ppma` file alone is not an install.
 
 ## References
 

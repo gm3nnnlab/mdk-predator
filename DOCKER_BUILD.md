@@ -90,7 +90,7 @@ All build scripts support the same options:
 | Option | Description |
 |--------|-------------|
 | `-c, --clean` / `-Clean` | Clean build (removes previous build artifacts) |
-| `-u, --update-firmware` / `-UpdateFirmware` | Update mayhem firmware from GitHub |
+| `-u, --update-firmware` / `-UpdateFirmware` | Fetch the pinned Mayhem version again |
 | `-n, --ninja` / `-Ninja` | Use Ninja build system (faster than Make) |
 | `-s, --shell` / `-Shell` | Open interactive shell in container |
 | `-r, --rebuild` / `-Rebuild` | Rebuild Docker image from scratch |
@@ -144,16 +144,16 @@ docker-compose run --rm mdk-predator-shell
 
 ### Custom Build Command
 ```bash
-# Build with specific make target
-docker-compose run --rm mdk-predator-build make application -j8
+# Build with 8 parallel jobs
+docker-compose run --rm mdk-predator-build make -j8
 
 # Build with specific cmake options
 docker-compose run --rm mdk-predator-shell
 # Then inside the container:
 cd /workspace/mayhem-firmware
 mkdir build && cd build
-cmake -DCUSTOM_OPTION=ON ..
-make application
+VERSION_STRING=v3.0.0-mdk cmake -DCUSTOM_OPTION=ON ..
+make ppfw
 ```
 
 ## Output Files
@@ -161,7 +161,8 @@ make application
 After a successful build, you'll find the output in:
 ```
 build/docker-output/
-├── mdk_predator.ppma      # The application binary
+├── mayhem_v3.0.0-mdk.ppfw.tar  # Firmware and all matching apps, MDK-Predator included
+├── mdk_predator.ppma      # The app alone (already inside the package)
 ├── mdk_predator.conf      # Configuration file
 └── README.txt             # Installation instructions
 ```
@@ -174,8 +175,11 @@ You can customize the build by setting environment variables:
 # Clean build before building
 export CLEAN_BUILD=1
 
-# Update mayhem firmware from git
+# Fetch the pinned Mayhem version again
 export UPDATE_FIRMWARE=1
+
+# Build another Mayhem tag or branch than the one in mayhem-version.txt
+export MAYHEM_VERSION=v3.0.0
 
 # Then run docker-compose
 docker-compose run --rm mdk-predator-build
@@ -196,10 +200,9 @@ The mayhem firmware is stored in a Docker volume and persists between builds. Th
 - First build: Downloads mayhem firmware (~500MB, takes a few minutes)
 - Subsequent builds: Reuses downloaded firmware (much faster)
 
-To update the firmware:
-```bash
-./docker-build.sh --update-firmware
-```
+The build uses the Mayhem version in `mayhem-version.txt` and moves an older or
+newer clone in the volume to it. To change the version, edit that file or set
+`MAYHEM_VERSION`.
 
 To completely remove and re-download:
 ```bash
@@ -244,8 +247,8 @@ ls -la
 # Manually run build steps
 cd /workspace/mayhem-firmware
 mkdir build && cd build
-cmake ..
-make application
+VERSION_STRING=v3.0.0-mdk cmake ..
+make ppfw
 ```
 
 ## Troubleshooting
@@ -299,10 +302,12 @@ docker volume rm mdk-predator_mayhem-firmware
 ## Next Steps
 
 After building:
-1. Copy `build/docker-output/mdk_predator.ppma` to SD card `/APPS/` directory
-2. Copy `build/docker-output/mdk_predator.conf` to SD card `/MDK-PREDATOR/config/`
-3. Insert SD card into PortaPack
-4. Launch MDK-Predator from Apps menu
+1. Copy the `.ppfw.tar` package from `build/docker-output/` to `/FIRMWARE/` on the SD card
+2. Copy `mdk_predator.conf` from there to `/MDK-PREDATOR/config/`
+3. On the PortaPack, open Utilities > Flash Utility and select the package. This replaces the firmware and the apps
+4. After the restart, open Utilities > MDK-Predator
+
+Copying only `mdk_predator.ppma` is not enough: the app works only with the firmware from the same build.
 
 See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for detailed deployment instructions.
 

@@ -290,9 +290,9 @@ However, the code changes ensure these will work because:
    ```
 
 3. **Deploy to PortaPack:**
-   - Copy `build/portapack/mdk_predator.ppma` to SD card `/APPS/`
+   - Copy the `.ppfw.tar` package from `build/portapack/` to SD card `/FIRMWARE/`
    - Copy `build/portapack/mdk_predator.conf` to SD card `/MDK-PREDATOR/config/`
-   - Launch from PortaPack Apps menu
+   - Install it with Utilities > Flash Utility, then launch from the Utilities menu
 
 ## Support
 

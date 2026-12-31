@@ -26,7 +26,7 @@ sudo pacman -S arm-none-eabi-gcc arm-none-eabi-newlib cmake python git make
 **Step 2: Clone Firmware Manually**
 ```bash
 # User had to know the repository URL
-git clone https://github.com/portapack-mayhem/mayhem-firmware.git
+git clone --branch v3.0.0 https://github.com/portapack-mayhem/mayhem-firmware.git
 cd mayhem-firmware
 git submodule update --init --recursive
 cd ..
@@ -71,7 +71,7 @@ cd ..
 **Step 2: Clone Firmware**
 ```powershell
 # Open PowerShell
-git clone https://github.com/portapack-mayhem/mayhem-firmware.git
+git clone --branch v3.0.0 https://github.com/portapack-mayhem/mayhem-firmware.git
 cd mayhem-firmware
 git submodule update --init --recursive
 cd ..
@@ -182,7 +182,6 @@ Set-ExecutionPolicy RemoteSigned
 Build Successful!
 ========================================
 
-Application built: build/portapack/mdk_predator.ppma
 ```
 
 **Total Time: 5-15 minutes** *(mostly download/compile time, based on testing)*  
@@ -233,7 +232,6 @@ Application built: build/portapack/mdk_predator.ppma
 Build Successful!
 ========================================
 
-Application built: build\portapack\mdk_predator.ppma
 ```
 
 **Total Time: 10-20 minutes** *(mostly download/compile time, based on testing)*  
@@ -348,7 +346,7 @@ Everything just worked
 
 **Old:**
 ```bash
-git clone https://github.com/portapack-mayhem/mayhem-firmware.git
+git clone --branch v3.0.0 https://github.com/portapack-mayhem/mayhem-firmware.git
 ./scripts/build_portapack_app.sh -m ./mayhem-firmware
 ```
 

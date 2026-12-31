@@ -46,7 +46,7 @@ PREREQUISITES:
 
 EXAMPLE:
     # Download firmware first
-    git clone --depth 1 https://github.com/portapack-mayhem/mayhem-firmware.git
+    git clone --depth 1 --branch v3.0.0 https://github.com/portapack-mayhem/mayhem-firmware.git
     cd mayhem-firmware
     git submodule update --init --recursive
     
@@ -91,7 +91,7 @@ if (-not $MayhemPath) {
         Write-Host "`nPlease either:"
         Write-Host "  1. Specify path: -MayhemPath <path>"
         Write-Host "  2. Download first:"
-        Write-Host "     git clone --depth 1 https://github.com/portapack-mayhem/mayhem-firmware.git"
+        Write-Host "     git clone --depth 1 --branch v3.0.0 https://github.com/portapack-mayhem/mayhem-firmware.git"
         exit 1
     }
 }
@@ -151,150 +151,9 @@ if (-not $allGood) {
     exit 1
 }
 
-# Step 3: Integrate with Mayhem
-Write-Step "Integrating MDK-Predator with Mayhem..."
+# Step 3: Build. The full script registers the app with Mayhem and packages it
+# together with the matching firmware.
+Write-Step "Building firmware and apps..."
 
-$externalDir = Join-Path $MayhemPath "firmware\application\external\mdk_predator"
-
-# Create directory
-if (-not (Test-Path $externalDir)) {
-    New-Item -ItemType Directory -Path $externalDir -Force | Out-Null
-}
-
-# Copy files
-Copy-Item -Path (Join-Path $RootDir "app\*") -Destination $externalDir -Recurse -Force
-Copy-Item -Path (Join-Path $RootDir "src") -Destination $externalDir -Recurse -Force
-Copy-Item -Path (Join-Path $RootDir "include") -Destination $externalDir -Recurse -Force
-Copy-Item -Path (Join-Path $RootDir "hal") -Destination $externalDir -Recurse -Force
-Copy-Item -Path (Join-Path $RootDir "mdk_predator.conf") -Destination $externalDir -Force
-
-Write-Success "Files integrated"
-
-# Step 4: Configure with CMake
-Write-Step "Configuring build with CMake..."
-
-$buildDir = Join-Path $MayhemPath "build"
-if (-not (Test-Path $buildDir)) {
-    New-Item -ItemType Directory -Path $buildDir -Force | Out-Null
-}
-
-Push-Location $buildDir
-
-# Try multiple generators
-$generators = @(
-    @{Name="MinGW Makefiles"; Cmd="mingw32-make"},
-    @{Name="Unix Makefiles"; Cmd="make"},
-    @{Name="Ninja"; Cmd="ninja"}
-)
-
-$configured = $false
-
-foreach ($gen in $generators) {
-    Write-Host "  Trying generator: $($gen.Name)..." -ForegroundColor Gray
-    
-    # Check if build tool is available
-    if (-not (Get-Command $gen.Cmd -ErrorAction SilentlyContinue)) {
-        Write-Host "    $($gen.Cmd) not available, skipping..." -ForegroundColor Gray
-        continue
-    }
-    
-    # Clean cache from previous attempts
-    $cacheFile = Join-Path $buildDir "CMakeCache.txt"
-    if (Test-Path $cacheFile) {
-        Remove-Item $cacheFile -Force -ErrorAction SilentlyContinue
-    }
-    
-    # Try configuration
-    $output = & cmake .. -G $gen.Name 2>&1
-    
-    if ($LASTEXITCODE -eq 0) {
-        Write-Success "Configuration successful with $($gen.Name)"
-        $configured = $true
-        $buildCmd = $gen.Cmd
-        break
-    }
-}
-
-if (-not $configured) {
-    Pop-Location
-    Write-Failure "CMake configuration failed with all generators"
-    Write-Host "`nTroubleshooting:"
-    Write-Host "  1. Install MinGW: choco install mingw"
-    Write-Host "  2. Or install Ninja: choco install ninja"
-    Write-Host "  3. Make sure ARM toolchain is in PATH"
-    Write-Host "`nRECOMMENDED: Use WSL instead"
-    Write-Host "  wsl ./scripts/build_portapack_app_wsl.sh -i -d"
-    exit 1
-}
-
-# Step 5: Build
-Write-Step "Building application and external apps..."
-
-if ($buildCmd -eq "ninja") {
-    & ninja application
-} else {
-    & $buildCmd application
-}
-
-$buildSuccess = $LASTEXITCODE -eq 0
-Pop-Location
-
-if (-not $buildSuccess) {
-    Write-Failure "Build failed"
-    exit 1
-}
-
-Write-Success "Build complete"
-
-# Step 6: Copy output
-Write-Step "Copying output files..."
-
-$outputDir = Join-Path $RootDir "build\portapack"
-if (-not (Test-Path $outputDir)) {
-    New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
-}
-
-# Find the .ppma file
-$ppmaLocations = @(
-    (Join-Path $MayhemPath "build\firmware\application\mdk_predator.ppma"),
-    (Join-Path $MayhemPath "firmware\application\external\mdk_predator.ppma"),
-    (Join-Path $MayhemPath "build\firmware\application\external\mdk_predator.ppma")
-)
-
-$ppmaFile = $null
-foreach ($loc in $ppmaLocations) {
-    if (Test-Path $loc) {
-        $ppmaFile = $loc
-        break
-    }
-}
-
-if (-not $ppmaFile) {
-    Write-Failure "Could not find mdk_predator.ppma"
-    Write-Host "`nSearched locations:"
-    foreach ($loc in $ppmaLocations) {
-        Write-Host "  - $loc"
-    }
-    exit 1
-}
-
-Copy-Item -Path $ppmaFile -Destination $outputDir -Force
-Copy-Item -Path (Join-Path $RootDir "mdk_predator.conf") -Destination $outputDir -Force
-
-Write-Success "Output copied to: $outputDir"
-
-# Done!
-Write-Host ""
-Write-Host "========================================" -ForegroundColor Green
-Write-Host "BUILD SUCCESSFUL!" -ForegroundColor Green
-Write-Host "========================================" -ForegroundColor Green
-Write-Host ""
-Write-Host "Output files:"
-Write-Host "  $outputDir\mdk_predator.ppma"
-Write-Host "  $outputDir\mdk_predator.conf"
-Write-Host ""
-Write-Host "Installation:"
-Write-Host "  1. Copy mdk_predator.ppma to SD card /APPS/"
-Write-Host "  2. Copy mdk_predator.conf to SD card /MDK-PREDATOR/config/"
-Write-Host "  3. Insert SD card and launch from PortaPack Apps menu"
-Write-Host ""
+& (Join-Path $RootDir "scripts\build_portapack_app.ps1") -MayhemPath $MayhemPath
+exit $LASTEXITCODE

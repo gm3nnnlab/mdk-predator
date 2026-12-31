@@ -152,7 +152,8 @@ build_portapack_app.bat -m "C:\path\to\portapack-mayhem" -o "C:\output"
 ### Build Output
 
 After successful build:
-- Application: `build/portapack/mdk_predator.ppma`
+- Firmware package with MDK-Predator, install this one: `build/portapack/mayhem_v3.0.0-mdk.ppfw.tar`
+- The app alone: `build/portapack/mdk_predator.ppma`
 - Configuration: `build/portapack/mdk_predator.conf`
 - Instructions: `build/portapack/README.txt`
 

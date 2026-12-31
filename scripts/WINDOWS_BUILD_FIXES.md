@@ -97,7 +97,7 @@ Updated Chocolatey package installation to include:
 
 ```powershell
 # First, download Mayhem firmware manually:
-git clone --depth 1 https://github.com/portapack-mayhem/mayhem-firmware.git
+git clone --depth 1 --branch v3.0.0 https://github.com/portapack-mayhem/mayhem-firmware.git
 cd mayhem-firmware
 git submodule update --init --recursive
 

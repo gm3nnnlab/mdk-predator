@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PortaPack app now builds against current Mayhem (checked at b564781): view backgrounds use widget styles instead of the removed `draw(FantaManipulator*)`, and the theme no longer needs `Color::from_hex`
 - The app and the C library are compiled in `ui::external_app::mdk_predator`, so their code goes into the `.ppma` and not into the firmware image
 - WiFi scan and SubGHz spectrum buttons always failed, because the app passed settings that the library rejects
+- Build scripts could not produce a safe install: libopencm3 was built with a target that does not exist, Mayhem was not pinned to a version, and only the `.ppma` was handed out although it works only with the firmware from the same build. They now build the Mayhem version in `mayhem-version.txt` (v3.0.0) and output firmware and apps as one `.ppfw.tar` package, labelled `v3.0.0-mdk` so that apps from other builds stay hidden
+- `--clean` with `--ninja` and `--update-firmware` had no effect in the Docker build
+- `docker-build.ps1` failed when only `docker compose` (without the hyphen) was installed, and `simple_build_windows.ps1` never registered the app with Mayhem
 - Build scripts: `EXTAPPLIST` check failed on Mayhem's multi-line list, and the finished `.ppma` was looked for in the wrong folder
 
 ### Added

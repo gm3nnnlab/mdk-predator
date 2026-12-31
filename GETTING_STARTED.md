@@ -54,48 +54,28 @@ MDK-Predator is a comprehensive security research suite ported from the Flipper 
 
 ### Software Requirements
 
-- Mayhem firmware 1.7.0 or later
-- MDK-Predator application (download or build)
+- The MDK-Predator package, built from source. It contains the matching Mayhem firmware
 
-## Installation Methods
+## Installation
 
-### Method 1: Pre-built Application (Recommended)
+1. Clone the repository
+2. Run `./docker-build.sh` (or `docker-build.ps1` on Windows)
+3. Copy the files from `build/docker-output/` to a FAT32 SD card:
+   ```
+   SD_CARD/
+   ├── FIRMWARE/
+   │   └── mayhem_v3.0.0-mdk.ppfw.tar
+   └── MDK-PREDATOR/
+       └── config/
+           └── mdk_predator.conf
+   ```
+4. On the PortaPack, open Utilities > Flash Utility and select the package. This replaces the firmware and the apps
 
-1. Download `mdk_predator.ppma` from releases
-2. Copy to SD card `/APPS/` directory
-3. Copy configuration to `/MDK-PREDATOR/config/`
-4. Launch from Apps menu
+The app works only with the firmware from the same build, so copying only
+`mdk_predator.ppma` is not enough. Details: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-**Time required**: ~5 minutes
-
-### Method 2: Build from Source
-
-1. Clone repository
-2. Run build script with Mayhem firmware path
-3. Copy built `.ppma` to SD card
-4. Launch from Apps menu
-
-**Time required**: ~30 minutes (first build)
-
-## Quick Setup Steps
-
-### 1. Prepare SD Card
-```
-SD_CARD/
-├── APPS/
-│   └── mdk_predator.ppma
-└── MDK-PREDATOR/
-    └── config/
-        └── mdk_predator.conf
-```
-
-### 2. Install
-- Insert SD card into PortaPack
-- Power on device
-- Navigate to Apps menu
-
-### 3. Launch
-- Select **MDK-Predator**
+### Launch
+- Open **Utilities** > **MDK-Predator**
 - Application initializes
 - Main menu appears
 
@@ -255,8 +235,7 @@ vga_gain=20                 # VGA gain
 
 **Check**:
 - SD card formatted as FAT32
-- File in `/APPS/` directory
-- Firmware version 1.7.0+
+- Package installed with Flash Utility: the version in the title bar starts with `v3.0.0-md`
 
 **Solution**: Try different SD card
 
@@ -371,7 +350,7 @@ Include:
 ## Quick Reference Card
 
 ### File Locations
-- App: `/APPS/mdk_predator.ppma`
+- App: `/APPS/mdk_predator.ppma` (put there by the firmware package, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md))
 - Config: `/MDK-PREDATOR/config/mdk_predator.conf`
 - Logs: `/MDK-PREDATOR/logs/`
 
