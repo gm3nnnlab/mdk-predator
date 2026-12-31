@@ -37,6 +37,7 @@ tests/
 ├── crypto/              # Cryptographic tests
 │   └── test_crypto_analyzer.c
 └── integration/         # Integration tests
+    ├── test_input_validation.c
     ├── test_mdk_integration.c
     └── test_ui_layout.c
 ```
