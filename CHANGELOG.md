@@ -5,6 +5,14 @@ All notable changes to the MDK-Predator project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- PortaPack app layout: Back, Exit and the main menu status line were drawn below the visible screen, and the main menu console covered the SubGHz RF button. All widgets now fit the 304px below the firmware status bar without overlapping.
+
+### Added
+- UI layout tests that check every widget is on screen and none overlap
+
 ## [1.0.0] - 2025-10-22
 
 ### Added

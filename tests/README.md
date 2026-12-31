@@ -18,7 +18,8 @@ tests/
 ├── crypto/         # Cryptographic analysis tests
 │   └── test_crypto_analyzer.c
 ├── integration/    # Integration tests
-│   └── test_mdk_integration.c
+│   ├── test_mdk_integration.c
+│   └── test_ui_layout.c
 └── build/          # Build system tests
     ├── test_libopencm3_build.sh
     └── README.md
@@ -99,6 +100,7 @@ make test-clean
 
 ### Integration Tests (24 assertions)
 - **test_mdk_integration.c**: Tests for system integration
+- **test_ui_layout.c**: Checks that PortaPack app widgets are on screen and do not overlap
   - Module initialization and coordination
   - Status management
   - Module switching
