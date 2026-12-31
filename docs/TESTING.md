@@ -85,15 +85,16 @@ make test
 | Module | Test File | Assertions | Status |
 |--------|-----------|------------|--------|
 | Key Fob Analyzer | test_key_fob_analyzer.c | 17 | ✅ Pass |
-| Rolling Code Tester | test_rolling_code_tester.c | 24 | ✅ Pass |
-| WiFi Analyzer | test_wifi_analyzer.c | 18 | ✅ Pass |
-| Bluetooth Analyzer | test_bluetooth_analyzer.c | 21 | ✅ Pass |
-| SubGHz Analyzer | test_subghz_analyzer.c | 16 | ✅ Pass |
+| Rolling Code Tester | test_rolling_code_tester.c | 17 | ✅ Pass |
+| WiFi Analyzer | test_wifi_analyzer.c | 29 | ✅ Pass |
+| Bluetooth Analyzer | test_bluetooth_analyzer.c | 31 | ✅ Pass |
+| SubGHz Analyzer | test_subghz_analyzer.c | 20 | ✅ Pass |
 | Crypto Analyzer | test_crypto_analyzer.c | 20 | ✅ Pass |
-| MDK Integration | test_mdk_integration.c | 24 | ✅ Pass |
+| Input Validation | test_input_validation.c | 58 | ✅ Pass |
+| MDK Integration | test_mdk_integration.c | 23 | ✅ Pass |
 | UI Layout | test_ui_layout.c | 90 | ✅ Pass |
 
-**Total: 8 test suites, 230 assertions, 100% pass rate**
+**Total: 9 test suites, 305 assertions, 100% pass rate**
 
 ### What's Tested
 
