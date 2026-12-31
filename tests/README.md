@@ -109,15 +109,15 @@ make test-clean
   - Module initialization and coordination
   - Status management
   - Module switching
-- **test_ui_layout.c**: Checks that PortaPack app widgets are on screen and do not overlap, and that headings and notices keep their colors
   - System diagnostics
   - Version information
+- **test_ui_layout.c**: Checks that PortaPack app widgets are on screen and do not overlap, and that headings and notices keep their colors
 
 ## Test Results
 
 All tests are currently passing:
-- **Total test suites**: 5
-- **Total assertions**: 95
+- **Total test suites**: 9
+- **Total assertions**: 305
 - **Pass rate**: 100%
 
 ## Test Guidelines
