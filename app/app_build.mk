@@ -22,15 +22,10 @@
 app_mdk_predator_name = mdk_predator
 app_mdk_predator_SOURCES = \
     mdk_predator_app.cpp \
-    ../src/mdk_predator.c \
-    ../src/automotive/key_fob_analyzer.c \
-    ../src/automotive/rolling_code_tester.c \
-    ../src/wireless/wifi_analyzer.c \
-    ../src/wireless/bluetooth_analyzer.c \
-    ../src/wireless/subghz_analyzer.c \
-    ../src/crypto/crypto_analyzer.c
+    mdk_predator_core.cpp
 
 app_mdk_predator_INCLUDES = \
+    .. \
     ../include
 
 app_mdk_predator_CFLAGS = \

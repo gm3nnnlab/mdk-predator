@@ -3,14 +3,14 @@
 
 #include "ui.hpp"
 
-namespace ui {
+namespace ui::external_app::mdk_predator {
 
-constexpr Color ACCENT_COLOR = Color::from_hex(0xFF8C00);
-constexpr Color BACKGROUND_COLOR = Color::from_hex(0x1F1F1F);
-constexpr Color TEXT_COLOR = Color::from_hex(0xE0E0E0);
-constexpr Color HEADER_COLOR = Color::from_hex(0xFFFFFF);
-constexpr Color BORDER_COLOR = Color::from_hex(0x4A4A4A);
+constexpr Color ACCENT_COLOR{0xFF, 0x8C, 0x00};
+constexpr Color BACKGROUND_COLOR{0x1F, 0x1F, 0x1F};
+constexpr Color TEXT_COLOR{0xE0, 0xE0, 0xE0};
+constexpr Color HEADER_COLOR{0xFF, 0xFF, 0xFF};
+constexpr Color BORDER_COLOR{0x4A, 0x4A, 0x4A};
 
-} // namespace ui
+}  // namespace ui::external_app::mdk_predator
 
-#endif // UI_THEME_HPP
+#endif  // UI_THEME_HPP

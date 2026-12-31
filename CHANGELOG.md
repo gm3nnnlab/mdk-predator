@@ -5,6 +5,20 @@ All notable changes to the MDK-Predator project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- PortaPack app layout: Back, Exit and the main menu status line were drawn below the visible screen, and the main menu console covered the SubGHz RF button. All widgets now fit the 304px below the firmware status bar without overlapping.
+
+- PortaPack app now builds against current Mayhem (checked at b564781): view backgrounds use widget styles instead of the removed `draw(FantaManipulator*)`, and the theme no longer needs `Color::from_hex`
+- The app and the C library are compiled in `ui::external_app::mdk_predator`, so their code goes into the `.ppma` and not into the firmware image
+- WiFi scan and SubGHz spectrum buttons always failed, because the app passed settings that the library rejects
+- Build scripts: `EXTAPPLIST` check failed on Mayhem's multi-line list, and the finished `.ppma` was looked for in the wrong folder
+
+### Added
+- DEMO notice on every module screen and after every sample result: the app prints built-in samples and does not read the radio yet
+- UI layout tests that check every widget is on screen and none overlap
+
 ## [1.0.0] - 2025-10-22
 
 ### Added

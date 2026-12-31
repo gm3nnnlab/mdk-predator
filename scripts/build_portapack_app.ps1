@@ -622,6 +622,7 @@ function Invoke-Integration {
     if (Test-Path $includeDir) {
         Copy-Item -Path $includeDir -Destination $externalDir -Recurse -Force
     }
+    Copy-Item -Path (Join-Path $RootDir "hal") -Destination $externalDir -Recurse -Force
 
     # Copy configuration
     Write-Info "Copying configuration..."
@@ -635,9 +636,13 @@ function Invoke-Integration {
     if (Test-Path $externalCmake) {
         $cmakeContent = Get-Content $externalCmake -Raw
 
-        if ($cmakeContent -notmatch "external/mdk_predator/main\.cpp") {
+        if ($cmakeContent -notmatch "external/mdk_predator/mdk_predator_core\.cpp") {
             # Backup the original file
             Copy-Item $externalCmake "$externalCmake.backup" -Force
+
+            # Drop an earlier registration first, so an old layout is replaced
+            $cmakeContent = $cmakeContent -replace '(?m)^.*external/mdk_predator/.*\r?\n', ''
+            $cmakeContent = $cmakeContent -replace '(?m)^[ \t]*#?mdk_predator[ \t]*\r?\n', ''
 
             # Register MDK-Predator sources
             $mdkSources = @"
@@ -645,13 +650,7 @@ function Invoke-Integration {
 	#mdk_predator
 	external/mdk_predator/main.cpp
 	external/mdk_predator/mdk_predator_app.cpp
-	external/mdk_predator/src/mdk_predator.c
-	external/mdk_predator/src/automotive/key_fob_analyzer.c
-	external/mdk_predator/src/automotive/rolling_code_tester.c
-	external/mdk_predator/src/wireless/wifi_analyzer.c
-	external/mdk_predator/src/wireless/bluetooth_analyzer.c
-	external/mdk_predator/src/wireless/subghz_analyzer.c
-	external/mdk_predator/src/crypto/crypto_analyzer.c
+	external/mdk_predator/mdk_predator_core.cpp
 "@
 
             # Add sources after set(EXTCPPSRC
@@ -659,6 +658,9 @@ function Invoke-Integration {
 
             # Add to app list after set(EXTAPPLIST
             $cmakeContent = $cmakeContent -replace '(set\(EXTAPPLIST)', "`$1`n`tmdk_predator"
+
+            # Let the app sources find the library headers
+            $cmakeContent += "`n" + 'set_source_files_properties(external/mdk_predator/mdk_predator_app.cpp external/mdk_predator/mdk_predator_core.cpp external/mdk_predator/main.cpp PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_LIST_DIR}/mdk_predator;${CMAKE_CURRENT_LIST_DIR}/mdk_predator/include")' + "`n"
 
             # Write back to file
             Set-Content -Path $externalCmake -Value $cmakeContent
@@ -683,14 +685,18 @@ function Test-FileLinks {
     # Define all required files
     $requiredCppFiles = @(
         "main.cpp",
-        "mdk_predator_app.cpp"
+        "mdk_predator_app.cpp",
+        "mdk_predator_core.cpp"
     )
 
     $requiredHppFiles = @(
-        "mdk_predator_app.hpp"
+        "mdk_predator_app.hpp",
+        "mdk_predator_core.hpp"
     )
 
+    # Compiled through mdk_predator_core.cpp, so not listed in external.cmake
     $requiredCFiles = @(
+        "hal\hal.c",
         "src\mdk_predator.c",
         "src\automotive\key_fob_analyzer.c",
         "src\automotive\rolling_code_tester.c",
@@ -701,6 +707,7 @@ function Test-FileLinks {
     )
 
     $requiredHFiles = @(
+        "hal\hal.h",
         "include\mdk_predator.h",
         "include\input_validation.h",
         "include\automotive\key_fob_analyzer.h",
@@ -785,16 +792,6 @@ function Test-FileLinks {
 
         # Check if all CPP source files are registered
         foreach ($file in $requiredCppFiles) {
-            $unixPath = $file -replace '\\', '/'
-            if ($cmakeContent -notmatch "external/mdk_predator/$unixPath") {
-                Write-Error-Custom "File not registered in external.cmake: $file"
-                $cmakeVerificationFailed = $true
-                $verificationFailed = $true
-            }
-        }
-
-        # Check if all C source files are registered
-        foreach ($file in $requiredCFiles) {
             $unixPath = $file -replace '\\', '/'
             if ($cmakeContent -notmatch "external/mdk_predator/$unixPath") {
                 Write-Error-Custom "File not registered in external.cmake: $file"
@@ -955,6 +952,7 @@ function Copy-Output {
 
     # Try multiple possible locations for the .ppma file
     $possibleLocations = @(
+        (Join-Path $MayhemPath "build\firmware\application\mdk_predator.ppma"),
         (Join-Path $MayhemPath "firmware\application\external\mdk_predator.ppma"),
         (Join-Path $MayhemPath "build\firmware\application\external\mdk_predator.ppma"),
         (Join-Path $MayhemPath "firmware\application\mdk_predator.ppma")

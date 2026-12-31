@@ -67,7 +67,8 @@ bool bluetooth_scan_devices(bluetooth_config_t *config, bt_device_t *devices,
 
     *count = 0;
     // Example device
-    bt_device_t new_dev = {0};
+    bt_device_t new_dev;
+    memset(&new_dev, 0, sizeof(new_dev));
     snprintf(new_dev.name, MAX_NAME_LENGTH, "TestDevice");
     new_dev.device_class = 0x1234;
     new_dev.rssi = -60;
@@ -106,7 +107,8 @@ bool bluetooth_enumerate_services(bt_device_t *device, bt_service_t *services,
 
     *count = 0;
     // Example service
-    bt_service_t new_svc = {0};
+    bt_service_t new_svc;
+    memset(&new_svc, 0, sizeof(new_svc));
     new_svc.uuid = 0x180A; // Device Information
     snprintf(new_svc.name, MAX_NAME_LENGTH, "DevInfo");
     bluetooth_add_service(services, count, max_count, &new_svc);

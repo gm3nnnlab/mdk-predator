@@ -10,17 +10,29 @@
 #include "baseband_api.hpp"
 #include "string_format.hpp"
 #include "ui_navigation.hpp"
+#include "theme.hpp"
 
-extern "C" {
-    #include "mdk_predator.h"
-    #include "automotive/key_fob_analyzer.h"
-    #include "wireless/wifi_analyzer.h"
-    #include "wireless/bluetooth_analyzer.h"
-    #include "wireless/subghz_analyzer.h"
-    #include "crypto/crypto_analyzer.h"
+namespace ui::external_app::mdk_predator {
+
+// The modules print built-in samples, the radio is never read. The status line
+// stays on screen while the log scrolls. Drop both once a module shows real data.
+static constexpr char DEMO_STATUS[] = "DEMO: sample results only";
+static constexpr char DEMO_LOG[] = "DEMO: sample data, not real";
+
+// View::paint() fills with the style's background, and child widgets inherit it.
+// The foreground stays white: TEXT_COLOR is too faint on the firmware's grey buttons.
+static const Style app_style{
+    .font = font::fixed_8x16,
+    .background = BACKGROUND_COLOR,
+    .foreground = Color::white(),
+};
+
+// The console clears itself with the firmware's darkest background, so its text
+// has to use the same style or every line gets a box of another shade.
+static void apply_theme(View& view, Console& console) {
+    view.set_style(&app_style);
+    console.set_style(Theme::getInstance()->bg_darkest);
 }
-
-namespace ui {
 
 MDKPredatorView::MDKPredatorView(NavigationView& nav)
     : nav_(nav) {
@@ -35,9 +47,10 @@ MDKPredatorView::MDKPredatorView(NavigationView& nav)
         &text_status,
         &console
     });
+    apply_theme(*this, console);
 
     // Initialize MDK-Predator core
-    mdk_config_t config;
+    mdk_config_t config{};
     config.default_module = MDK_MODULE_AUTOMOTIVE;
     config.hardware.hackrf_sample_rate = 2000000;
     config.hardware.hackrf_bandwidth = 1750000;
@@ -88,38 +101,8 @@ MDKPredatorView::MDKPredatorView(NavigationView& nav)
     };
 }
 
-void CryptoView::draw(FantaManipulator* fb) {
-    fb->fill(BACKGROUND_COLOR);
-    View::draw(fb);
-}
-
-void SubGHzView::draw(FantaManipulator* fb) {
-    fb->fill(BACKGROUND_COLOR);
-    View::draw(fb);
-}
-
-void BluetoothView::draw(FantaManipulator* fb) {
-    fb->fill(BACKGROUND_COLOR);
-    View::draw(fb);
-}
-
-void WiFiView::draw(FantaManipulator* fb) {
-    fb->fill(BACKGROUND_COLOR);
-    View::draw(fb);
-}
-
-void AutomotiveView::draw(FantaManipulator* fb) {
-    fb->fill(BACKGROUND_COLOR);
-    View::draw(fb);
-}
-
 MDKPredatorView::~MDKPredatorView() {
     mdk_predator_cleanup();
-}
-
-void MDKPredatorView::draw(FantaManipulator* fb) {
-    fb->fill(BACKGROUND_COLOR);
-    View::draw(fb);
 }
 
 void MDKPredatorView::focus() {
@@ -143,8 +126,9 @@ AutomotiveView::AutomotiveView(NavigationView& nav)
         &text_signal_count,
         &console
     });
+    apply_theme(*this, console);
 
-    text_status.set("Automotive Module");
+    text_status.set(DEMO_STATUS);
 
     button_key_fob.on_select = [this](Button&) {
         this->start_key_fob_analyzer();
@@ -168,7 +152,7 @@ void AutomotiveView::start_key_fob_analyzer() {
         return;
     }
 
-    keyfob_config_t config;
+    keyfob_config_t config{};
     config.frequency = 433920000; // 433.92 MHz
     config.bandwidth = 200000;    // 200 kHz
     config.sample_rate = 2000000; // 2 MS/s
@@ -182,6 +166,7 @@ void AutomotiveView::start_key_fob_analyzer() {
         console.writeln("Frequency: 433.92 MHz");
         console.writeln("Bandwidth: 200 kHz");
         console.writeln("Waiting for signals...");
+        console.writeln(DEMO_LOG);
         text_frequency.set("Freq: 433.92 MHz");
         update_signal_display();
     } else {
@@ -196,27 +181,25 @@ void AutomotiveView::update_signal_display() {
 }
 
 void AutomotiveView::start_rolling_code_tester() {
-    rolling_code_config_t config;
+    rolling_code_config_t config{};
     config.algorithm = ROLLING_CODE_KEELOQ;
-    config.mode = ROLLING_CODE_MODE_PASSIVE;
+    config.mode = TEST_MODE_PASSIVE;
 
-    if (rolling_code_tester_init(&config)) {
-        console.writeln("Rolling Code Tester: Started");
-        console.writeln("Algorithm: KeeLoq");
-        console.writeln("Mode: Passive Analysis");
-        console.writeln("");
-        console.writeln("Analyzing rolling codes...");
-        console.writeln("Code 1: 0x1A2B3C4D");
-        console.writeln("Code 2: 0x1A2B3C4E");
-        console.writeln("Code 3: 0x1A2B3C4F");
-        console.writeln("");
-        console.writeln("Pattern detected:");
-        console.writeln("Counter increment: +1");
-        console.writeln("Encryption: KeeLoq");
-        console.writeln("Replay protected: Yes");
-    } else {
-        console.writeln("ERROR: Failed to start tester");
-    }
+    rolling_code_tester_init(&config);
+    console.writeln("Rolling Code Tester: Started");
+    console.writeln("Algorithm: KeeLoq");
+    console.writeln("Mode: Passive Analysis");
+    console.writeln("");
+    console.writeln("Analyzing rolling codes...");
+    console.writeln("Code 1: 0x1A2B3C4D");
+    console.writeln("Code 2: 0x1A2B3C4E");
+    console.writeln("Code 3: 0x1A2B3C4F");
+    console.writeln("");
+    console.writeln("Pattern detected:");
+    console.writeln("Counter increment: +1");
+    console.writeln("Encryption: KeeLoq");
+    console.writeln("Replay protected: Yes");
+    console.writeln(DEMO_LOG);
 }
 
 void AutomotiveView::focus() {
@@ -236,8 +219,9 @@ WiFiView::WiFiView(NavigationView& nav)
         &text_networks_found,
         &console
     });
+    apply_theme(*this, console);
 
-    text_status.set("WiFi Module");
+    text_status.set(DEMO_STATUS);
 
     button_scan.on_select = [this](Button&) {
         this->start_network_scan();
@@ -248,6 +232,7 @@ WiFiView::WiFiView(NavigationView& nav)
             console.writeln("Analyzing network security...");
             console.writeln("WPA2: Strong encryption");
             console.writeln("WEP: Weak encryption");
+            console.writeln(DEMO_LOG);
         } else {
             console.writeln("No networks to analyze");
         }
@@ -268,9 +253,9 @@ void WiFiView::start_network_scan() {
         return;
     }
 
-    wifi_config_t config;
-    config.mode = WIFI_MODE_SCAN;
-    config.channel = 0; // All channels
+    wifi_config_t config{};
+    config.mode = WIFI_MODE_MONITOR;
+    config.channel = 1; // First 2.4 GHz channel, the library rejects 0
 
     if (wifi_analyzer_init(&config)) {
         is_scanning = true;
@@ -299,6 +284,7 @@ void WiFiView::start_network_scan() {
         update_scan_display();
         console.writeln("");
         console.writeln("Scan complete!");
+        console.writeln(DEMO_LOG);
         is_scanning = false;
         button_scan.set_text("Start Scan");
         text_scan_status.set("Status: Complete");
@@ -330,8 +316,9 @@ BluetoothView::BluetoothView(NavigationView& nav)
         &text_devices_found,
         &console
     });
+    apply_theme(*this, console);
 
-    text_status.set("Bluetooth Module");
+    text_status.set(DEMO_STATUS);
 
     button_scan.on_select = [this](Button&) {
         this->start_device_scan();
@@ -344,6 +331,7 @@ BluetoothView::BluetoothView(NavigationView& nav)
             console.writeln("- Generic Access");
             console.writeln("- Device Information");
             console.writeln("- Battery Service");
+            console.writeln(DEMO_LOG);
         } else {
             console.writeln("No devices to enumerate");
         }
@@ -364,7 +352,7 @@ void BluetoothView::start_device_scan() {
         return;
     }
 
-    bluetooth_config_t config;
+    bluetooth_config_t config{};
     config.scan_type = BT_SCAN_BOTH;
     config.scan_duration = 10; // 10 seconds
 
@@ -395,6 +383,7 @@ void BluetoothView::start_device_scan() {
         update_scan_display();
         console.writeln("");
         console.writeln("Scan complete!");
+        console.writeln(DEMO_LOG);
         is_scanning = false;
         button_scan.set_text("Start Scan");
         text_scan_status.set("Status: Complete");
@@ -427,8 +416,9 @@ SubGHzView::SubGHzView(NavigationView& nav)
         &text_activity,
         &console
     });
+    apply_theme(*this, console);
 
-    text_status.set("SubGHz RF Module");
+    text_status.set(DEMO_STATUS);
 
     button_spectrum.on_select = [this](Button&) {
         this->start_spectrum_scan();
@@ -444,6 +434,7 @@ SubGHzView::SubGHzView(NavigationView& nav)
             console.writeln("Protocol: ASK/OOK");
             console.writeln("Frequency: 433.92 MHz");
             console.writeln("Pulse width: 250us");
+            console.writeln(DEMO_LOG);
         } else {
             console.writeln("No signals to decode");
         }
@@ -463,7 +454,11 @@ void SubGHzView::start_spectrum_scan() {
         return;
     }
 
-    subghz_config_t config;
+    subghz_config_t config{};
+    config.frequency = 300000000;      // Start of the range
+    config.bandwidth = 1750000;        // 1.75 MHz
+    config.sample_rate = 2000000;      // 2 MS/s
+    config.modulation = SUBGHZ_MOD_ASK_OOK;
     config.frequency_min = 300000000;  // 300 MHz
     config.frequency_max = 928000000;  // 928 MHz
     config.step_size = 100000;         // 100 kHz steps
@@ -481,6 +476,7 @@ void SubGHzView::start_spectrum_scan() {
         console.writeln("868.3 MHz: -67 dBm");
         console.writeln("");
         console.writeln("Scan complete!");
+        console.writeln(DEMO_LOG);
         is_scanning = false;
         button_spectrum.set_text("Spectrum Scanner");
     } else {
@@ -506,6 +502,7 @@ void SubGHzView::start_signal_capture() {
     console.writeln("Frequency: 433.92 MHz");
     console.writeln("Duration: 125ms");
     console.writeln("Pulses: 48");
+    console.writeln(DEMO_LOG);
     signals_captured++;
     update_activity_display();
     is_capturing = false;
@@ -535,8 +532,9 @@ CryptoView::CryptoView(NavigationView& nav)
         &text_entropy_value,
         &console
     });
+    apply_theme(*this, console);
 
-    text_status.set("Crypto Analysis Module");
+    text_status.set(DEMO_STATUS);
 
     button_identify.on_select = [this](Button&) {
         this->start_algorithm_identify();
@@ -561,12 +559,13 @@ void CryptoView::start_algorithm_identify() {
     console.writeln("S-box structure: AES");
     console.writeln("");
     console.writeln("Identified: AES-128");
+    console.writeln(DEMO_LOG);
     text_algorithm.set("Algorithm: AES-128");
     has_data = true;
 }
 
 void CryptoView::start_entropy_analysis() {
-    crypto_config_t config;
+    crypto_config_t config{};
     config.algorithm = CRYPTO_ALGORITHM_AES;
     config.key_length = 128;
     config.mode = CRYPTO_MODE_ANALYZE;
@@ -582,6 +581,7 @@ void CryptoView::start_entropy_analysis() {
         console.writeln("");
         console.writeln("Entropy: 7.98 bits/byte");
         console.writeln("Quality: Excellent");
+        console.writeln(DEMO_LOG);
         text_entropy_value.set("Entropy: 7.98 bits/byte");
         has_data = true;
     } else {
@@ -593,4 +593,4 @@ void CryptoView::focus() {
     button_identify.focus();
 }
 
-} /* namespace ui */
+} /* namespace ui::external_app::mdk_predator */

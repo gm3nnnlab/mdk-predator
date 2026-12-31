@@ -7,6 +7,8 @@ This directory contains the PortaPack Mayhem application wrapper for MDK-Predato
 - **main.cpp** - External app entry point (required by Mayhem firmware)
 - **mdk_predator_app.cpp** - Main application implementation
 - **mdk_predator_app.hpp** - Application header with UI definitions
+- **mdk_predator_core.cpp / .hpp** - Compiles the C library inside the app's namespace, so that Mayhem links it into the `.ppma`
+- **UI_THEME.hpp** - App colors
 - **manifest.json** - Application metadata for PortaPack
 - **app_build.mk** - Build configuration for PortaPack integration (legacy)
 - **README.md** - This file
@@ -49,6 +51,7 @@ If you prefer to integrate manually:
    ```bash
    cp -r src /path/to/mayhem-firmware/firmware/application/external/mdk_predator/
    cp -r include /path/to/mayhem-firmware/firmware/application/external/mdk_predator/
+   cp -r hal /path/to/mayhem-firmware/firmware/application/external/mdk_predator/
    ```
 
 3. **Register MDK-Predator in external.cmake:**
@@ -60,13 +63,12 @@ If you prefer to integrate manually:
    #mdk_predator
    external/mdk_predator/main.cpp
    external/mdk_predator/mdk_predator_app.cpp
-   external/mdk_predator/src/mdk_predator.c
-   external/mdk_predator/src/automotive/key_fob_analyzer.c
-   external/mdk_predator/src/automotive/rolling_code_tester.c
-   external/mdk_predator/src/wireless/wifi_analyzer.c
-   external/mdk_predator/src/wireless/bluetooth_analyzer.c
-   external/mdk_predator/src/wireless/subghz_analyzer.c
-   external/mdk_predator/src/crypto/crypto_analyzer.c
+   external/mdk_predator/mdk_predator_core.cpp
+   ```
+
+   Add at the end of the file, so the app finds the library headers:
+   ```cmake
+   set_source_files_properties(external/mdk_predator/mdk_predator_app.cpp external/mdk_predator/mdk_predator_core.cpp external/mdk_predator/main.cpp PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_LIST_DIR}/mdk_predator;${CMAKE_CURRENT_LIST_DIR}/mdk_predator/include")
    ```
    
    Add to `EXTAPPLIST`:
@@ -86,12 +88,14 @@ If you prefer to integrate manually:
 ### Output
 
 The build process will generate:
-- `mdk_predator.ppma` - PortaPack Mayhem Application file
+- `build/firmware/application/mdk_predator.ppma` - PortaPack Mayhem Application file
 - Ready to copy to SD card
 
 ## Features
 
-The application provides a complete UI for all MDK-Predator modules with interactive functionality:
+The application provides a complete UI for all MDK-Predator modules.
+
+**Demo data:** the modules print built-in sample results and do not read the radio yet. Every module screen shows "DEMO: sample results only", and each result ends with "DEMO: sample data, not real".
 
 ### Main Menu
 - Automotive Security

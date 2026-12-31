@@ -224,6 +224,9 @@ integrate_mdk_predator() {
         exit 1
     fi
 
+    # Copy hardware abstraction layer
+    cp -r /workspace/mdk-predator/hal "$external_dir/"
+
     # Copy configuration
     if [ -f "/workspace/mdk-predator/mdk_predator.conf" ]; then
         print_info "Copying configuration..."
@@ -237,38 +240,32 @@ integrate_mdk_predator() {
         print_info "Registering MDK-Predator in external.cmake..."
 
         # Check if already registered
-        if ! (grep -q "external/mdk_predator/src/crypto/crypto_analyzer.c" "$external_cmake" 2>/dev/null && grep -q "mdk_predator" "$external_cmake" 2>/dev/null); then
+        if ! grep -q "external/mdk_predator/mdk_predator_core.cpp" "$external_cmake" 2>/dev/null; then
             # Backup the original file
             cp "$external_cmake" "$external_cmake.backup"
 
             # Add MDK-Predator sources to EXTCPPSRC and app to EXTAPPLIST
-            awk '
-                BEGIN { done=0 }
-                /^set\(EXTCPPSRC/ {
-                    if (!done) {
-                        print
-                        print ""
-                        print "\t#mdk_predator"
-                        print "\texternal/mdk_predator/main.cpp"
-                        print "\texternal/mdk_predator/mdk_predator_app.cpp"
-                        print "\texternal/mdk_predator/src/mdk_predator.c"
-                        print "\texternal/mdk_predator/src/automotive/key_fob_analyzer.c"
-                        print "\texternal/mdk_predator/src/automotive/rolling_code_tester.c"
-                        print "\texternal/mdk_predator/src/wireless/wifi_analyzer.c"
-                        print "\texternal/mdk_predator/src/wireless/bluetooth_analyzer.c"
-                        print "\texternal/mdk_predator/src/wireless/subghz_analyzer.c"
-                        print "\texternal/mdk_predator/src/crypto/crypto_analyzer.c"
-                        done=1
-                        next
-                    }
-                }
-                /^set\(EXTAPPLIST/ {
-                    print
-                    print "\tmdk_predator"
-                    next
-                }
-                { print }
-            ' "$external_cmake.backup" > "$external_cmake"
+        awk '
+            # Drop an earlier registration first, so an old layout is replaced
+            /external\/mdk_predator\// || /^[ \t]*#?mdk_predator[ \t\r]*$/ { next }
+            /^set\(EXTCPPSRC/ {
+                print
+                print "\t#mdk_predator"
+                print "\texternal/mdk_predator/main.cpp"
+                print "\texternal/mdk_predator/mdk_predator_app.cpp"
+                print "\texternal/mdk_predator/mdk_predator_core.cpp"
+                next
+            }
+            /^set\(EXTAPPLIST/ {
+                print
+                print "\tmdk_predator"
+                next
+            }
+            { print }
+            END {
+                print "set_source_files_properties(external/mdk_predator/mdk_predator_app.cpp external/mdk_predator/mdk_predator_core.cpp external/mdk_predator/main.cpp PROPERTIES INCLUDE_DIRECTORIES \"${CMAKE_CURRENT_LIST_DIR}/mdk_predator;${CMAKE_CURRENT_LIST_DIR}/mdk_predator/include\")"
+            }
+        ' "$external_cmake.backup" > "$external_cmake"
 
             print_info "MDK-Predator registered in external.cmake"
         else
@@ -374,7 +371,7 @@ build_with_ninja() {
 copy_output() {
     print_step "Copying output files..."
 
-    local app_file="/workspace/mayhem-firmware/firmware/application/external/mdk_predator.ppma"
+    local app_file="/workspace/mayhem-firmware/build/firmware/application/mdk_predator.ppma"
 
     if [ -f "$app_file" ]; then
         mkdir -p /workspace/output
