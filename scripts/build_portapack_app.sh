@@ -97,19 +97,19 @@ install_dependencies() {
             print_info "Installing ARM toolchain, CMake, Python..."
             sudo apt-get update
             sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi \
-                cmake python3 python3-pip git make dfu-util
+                cmake python3 python3-pip git make dfu-util lz4
             ;;
         fedora|rhel|centos)
             print_info "Detected Red Hat based system"
             print_info "Installing ARM toolchain, CMake, Python..."
             sudo dnf install -y arm-none-eabi-gcc-cs arm-none-eabi-newlib \
-                cmake python3 python3-pip git make dfu-util
+                cmake python3 python3-pip git make dfu-util lz4
             ;;
         arch|manjaro)
             print_info "Detected Arch based system"
             print_info "Installing ARM toolchain, CMake, Python..."
             sudo pacman -S --noconfirm arm-none-eabi-gcc arm-none-eabi-newlib \
-                cmake python python-pip git make dfu-util
+                cmake python python-pip git make dfu-util lz4
             ;;
         *)
             print_warning "Unsupported OS: $OS"
@@ -117,7 +117,7 @@ install_dependencies() {
             print_info "  - ARM GCC toolchain (arm-none-eabi-gcc)"
             print_info "  - CMake 3.16+"
             print_info "  - Python 3.7+"
-            print_info "  - Git, Make, dfu-util"
+            print_info "  - Git, Make, dfu-util, lz4"
             exit 1
             ;;
     esac
@@ -436,6 +436,7 @@ integrate_with_mayhem() {
     print_info "Copying source files..."
     cp -r "$MDK_ROOT/src" "$external_dir/"
     cp -r "$MDK_ROOT/include" "$external_dir/"
+    cp -r "$MDK_ROOT/hal" "$external_dir/"
 
     # Copy configuration
     print_info "Copying configuration..."
@@ -443,26 +444,21 @@ integrate_with_mayhem() {
 
     # Register in external.cmake if not already registered
     print_info "Registering MDK-Predator in external.cmake..."
-    if ! grep -q "external/mdk_predator/main.cpp" "$external_cmake" 2>/dev/null; then
+    if ! grep -q "external/mdk_predator/mdk_predator_core.cpp" "$external_cmake" 2>/dev/null; then
         # Backup the original file
         cp "$external_cmake" "$external_cmake.backup"
 
         # Find the line with "set(EXTCPPSRC" and add MDK-Predator sources after it
         # Using a temporary file for safe editing
         awk '
+            # Drop an earlier registration first, so an old layout is replaced
+            /external\/mdk_predator\// || /^[ \t]*#?mdk_predator[ \t\r]*$/ { next }
             /^set\(EXTCPPSRC/ {
                 print
-                print ""
                 print "\t#mdk_predator"
                 print "\texternal/mdk_predator/main.cpp"
                 print "\texternal/mdk_predator/mdk_predator_app.cpp"
-                print "\texternal/mdk_predator/src/mdk_predator.c"
-                print "\texternal/mdk_predator/src/automotive/key_fob_analyzer.c"
-                print "\texternal/mdk_predator/src/automotive/rolling_code_tester.c"
-                print "\texternal/mdk_predator/src/wireless/wifi_analyzer.c"
-                print "\texternal/mdk_predator/src/wireless/bluetooth_analyzer.c"
-                print "\texternal/mdk_predator/src/wireless/subghz_analyzer.c"
-                print "\texternal/mdk_predator/src/crypto/crypto_analyzer.c"
+                print "\texternal/mdk_predator/mdk_predator_core.cpp"
                 next
             }
             /^set\(EXTAPPLIST/ {
@@ -471,6 +467,9 @@ integrate_with_mayhem() {
                 next
             }
             { print }
+            END {
+                print "set_source_files_properties(external/mdk_predator/mdk_predator_app.cpp external/mdk_predator/mdk_predator_core.cpp external/mdk_predator/main.cpp PROPERTIES INCLUDE_DIRECTORIES \"${CMAKE_CURRENT_LIST_DIR}/mdk_predator;${CMAKE_CURRENT_LIST_DIR}/mdk_predator/include\")"
+            }
         ' "$external_cmake.backup" > "$external_cmake"
 
         print_info "MDK-Predator registered in external.cmake"
@@ -492,13 +491,17 @@ verify_file_links() {
     local required_cpp_files=(
         "main.cpp"
         "mdk_predator_app.cpp"
+        "mdk_predator_core.cpp"
     )
 
     local required_hpp_files=(
         "mdk_predator_app.hpp"
+        "mdk_predator_core.hpp"
     )
 
+    # Compiled through mdk_predator_core.cpp, so not listed in external.cmake
     local required_c_files=(
+        "hal/hal.c"
         "src/mdk_predator.c"
         "src/automotive/key_fob_analyzer.c"
         "src/automotive/rolling_code_tester.c"
@@ -509,6 +512,7 @@ verify_file_links() {
     )
 
     local required_h_files=(
+        "hal/hal.h"
         "include/mdk_predator.h"
         "include/input_validation.h"
         "include/automotive/key_fob_analyzer.h"
@@ -592,16 +596,9 @@ verify_file_links() {
         fi
     done
 
-    for file in "${required_c_files[@]}"; do
-        if ! grep -q "external/mdk_predator/$file" "$external_cmake"; then
-            print_error "File not registered in external.cmake: $file"
-            cmake_verification_failed=1
-            verification_failed=1
-        fi
-    done
-
     # Check if mdk_predator is registered in EXTAPPLIST
-    if ! grep -Eq 'set\s*\(\s*EXTAPPLIST[^\)]*mdk_predator|list\s*\(\s*APPEND\s+EXTAPPLIST[^\)]*mdk_predator' "$external_cmake"; then
+    # The list spans many lines, so look inside the whole set(...) block
+    if ! awk '/^set\(EXTAPPLIST/ { f = 1 } f && /^[ \t]*mdk_predator[ \t\r]*$/ { ok = 1 } f && /\)/ { f = 0 } END { exit !ok }' "$external_cmake"; then
         print_error "mdk_predator not found in EXTAPPLIST in external.cmake"
         cmake_verification_failed=1
         verification_failed=1
@@ -657,7 +654,7 @@ build_application() {
 copy_output() {
     print_info "Copying built application..."
 
-    local app_file="$MAYHEM_PATH/firmware/application/external/mdk_predator.ppma"
+    local app_file="$MAYHEM_PATH/build/firmware/application/mdk_predator.ppma"
 
     if [ ! -f "$app_file" ]; then
         print_error "Built application not found: $app_file"

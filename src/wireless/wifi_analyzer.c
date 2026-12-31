@@ -54,7 +54,8 @@ bool wifi_scan_networks(wifi_config_t *config, wifi_network_t *networks,
     *count = 0;
     // In a real implementation, you would add networks discovered through scanning.
     // For now, let's assume we found one network.
-    wifi_network_t new_net = {0};
+    wifi_network_t new_net;
+    memset(&new_net, 0, sizeof(new_net));
     snprintf(new_net.ssid, MAX_SSID_LENGTH, "TestNet");
     new_net.channel = 6;
     new_net.rssi = -50;

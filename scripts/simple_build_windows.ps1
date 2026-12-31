@@ -165,6 +165,7 @@ if (-not (Test-Path $externalDir)) {
 Copy-Item -Path (Join-Path $RootDir "app\*") -Destination $externalDir -Recurse -Force
 Copy-Item -Path (Join-Path $RootDir "src") -Destination $externalDir -Recurse -Force
 Copy-Item -Path (Join-Path $RootDir "include") -Destination $externalDir -Recurse -Force
+Copy-Item -Path (Join-Path $RootDir "hal") -Destination $externalDir -Recurse -Force
 Copy-Item -Path (Join-Path $RootDir "mdk_predator.conf") -Destination $externalDir -Force
 
 Write-Success "Files integrated"
@@ -255,6 +256,7 @@ if (-not (Test-Path $outputDir)) {
 
 # Find the .ppma file
 $ppmaLocations = @(
+    (Join-Path $MayhemPath "build\firmware\application\mdk_predator.ppma"),
     (Join-Path $MayhemPath "firmware\application\external\mdk_predator.ppma"),
     (Join-Path $MayhemPath "build\firmware\application\external\mdk_predator.ppma")
 )

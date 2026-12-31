@@ -11,11 +11,11 @@
 #include "ui_receiver.hpp"
 #include "ui_font_fixed_8x16.hpp"
 #include "message.hpp"
-#include "mdk_hardware_interface.h"
+#include "mdk_predator_core.hpp"
 #include <string>
 #include "UI_THEME.hpp"
 
-namespace ui {
+namespace ui::external_app::mdk_predator {
 
 // Forward declarations
 class AutomotiveView;
@@ -33,7 +33,6 @@ public:
     MDKPredatorView(NavigationView& nav);
     ~MDKPredatorView();
 
-    void draw(FantaManipulator* fb) override;
     void focus() override;
     std::string title() const override { return "MDK-Predator"; };
 
@@ -100,7 +99,6 @@ private:
 class AutomotiveView : public View {
 public:
     AutomotiveView(NavigationView& nav);
-    void draw(FantaManipulator* fb) override;
     void focus() override;
     std::string title() const override { return "Automotive"; };
 
@@ -156,7 +154,6 @@ private:
 class WiFiView : public View {
 public:
     WiFiView(NavigationView& nav);
-    void draw(FantaManipulator* fb) override;
     void focus() override;
     std::string title() const override { return "WiFi"; };
 
@@ -211,7 +208,6 @@ private:
 class BluetoothView : public View {
 public:
     BluetoothView(NavigationView& nav);
-    void draw(FantaManipulator* fb) override;
     void focus() override;
     std::string title() const override { return "Bluetooth"; };
 
@@ -266,7 +262,6 @@ private:
 class SubGHzView : public View {
 public:
     SubGHzView(NavigationView& nav);
-    void draw(FantaManipulator* fb) override;
     void focus() override;
     std::string title() const override { return "SubGHz RF"; };
 
@@ -328,7 +323,6 @@ private:
 class CryptoView : public View {
 public:
     CryptoView(NavigationView& nav);
-    void draw(FantaManipulator* fb) override;
     void focus() override;
     std::string title() const override { return "Crypto"; };
 
@@ -378,6 +372,6 @@ private:
     void start_entropy_analysis();
 };
 
-} /* namespace ui */
+} /* namespace ui::external_app::mdk_predator */
 
 #endif /*__MDK_PREDATOR_APP_H__*/
