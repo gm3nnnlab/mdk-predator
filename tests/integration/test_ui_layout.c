@@ -238,10 +238,13 @@ static void test_notices_use_accent_color(void) {
     char line[LINE_SIZE];
     char previous[LINE_SIZE] = "";
     char message[LINE_SIZE];
+    char scope[NAME_SIZE];
+    char method[NAME_SIZE];
+    int demo_notices[EXPECTED_VIEWS] = {0};
+    int failed_starts[EXPECTED_VIEWS] = {0};
+    size_t current = EXPECTED_VIEWS; /* no constructor open */
     bool in_style = false;
     bool style_is_accent = false;
-    int demo_notices = 0;
-    int failed_starts = 0;
     int line_number = 0;
 
     FILE* file = fopen(SOURCE_PATH, "r");
@@ -254,11 +257,22 @@ static void test_notices_use_accent_color(void) {
         if (in_style && strstr(line, ".foreground = ACCENT_COLOR")) style_is_accent = true;
         if (strstr(line, "};")) in_style = false;
 
+        if (sscanf(line, "%63[A-Za-z]::%63[A-Za-z](NavigationView", scope, method) == 2 &&
+            strcmp(scope, method) == 0) {
+            for (size_t v = 0; v < view_count; v++) {
+                if (strcmp(views[v].name, scope) == 0) current = v;
+            }
+        } else if (line[0] == '}') {
+            current = EXPECTED_VIEWS;
+        }
+
         bool is_demo = strstr(line, "text_status.set(DEMO_STATUS)") != NULL;
         bool is_failure = strstr(line, "text_status.set(\"Status: Init failed\")") != NULL;
         if (is_demo || is_failure) {
-            demo_notices += is_demo;
-            failed_starts += is_failure;
+            if (current < EXPECTED_VIEWS) {
+                demo_notices[current] += is_demo;
+                failed_starts[current] += is_failure;
+            }
             snprintf(message, sizeof(message), "%s on line %d uses the notice style",
                      is_demo ? "DEMO notice" : "failed start", line_number);
             TEST_ASSERT(strstr(previous, "text_status.set_style(&s_notice_style)") != NULL, message);
@@ -268,8 +282,13 @@ static void test_notices_use_accent_color(void) {
     fclose(file);
 
     TEST_ASSERT(style_is_accent, "notice style is ACCENT_COLOR");
-    TEST_ASSERT(demo_notices == EXPECTED_VIEWS - 1, "every module view has a DEMO notice");
-    TEST_ASSERT(failed_starts == 1, "main menu reports a failed start");
+    for (size_t v = 0; v < view_count; v++) {
+        bool is_menu = strcmp(views[v].name, "MDKPredatorView") == 0;
+        snprintf(message, sizeof(message), "%.63s shows only its own notice (%s)",
+                 views[v].name, is_menu ? "failed start" : "DEMO");
+        TEST_ASSERT(demo_notices[v] == (is_menu ? 0 : 1) &&
+                    failed_starts[v] == (is_menu ? 1 : 0), message);
+    }
 }
 
 int main(void) {
