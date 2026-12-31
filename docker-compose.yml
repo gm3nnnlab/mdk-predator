@@ -14,9 +14,12 @@ services:
       - "./build/docker-output:/workspace/output"
     environment:
       # Set to 1 to clean build directory before building
-      - CLEAN_BUILD=0
-      # Set to 1 to update mayhem firmware from git
-      - UPDATE_FIRMWARE=0
+      - CLEAN_BUILD=${CLEAN_BUILD:-0}
+      # UPDATE_FIRMWARE=1 gets the latest stable Mayhem release, MAYHEM_RELEASE a
+      # given one. It has to be the release that is on the device.
+      - UPDATE_FIRMWARE=${UPDATE_FIRMWARE:-0}
+      - MAYHEM_RELEASE=${MAYHEM_RELEASE:-}
+      - FIRMWARE_VERSION=${FIRMWARE_VERSION:-}
     # Default: build with make
     # Override with: docker-compose run mdk-predator-build ninja
     command: ["make"]
@@ -32,8 +35,10 @@ services:
       - "mayhem-firmware:/workspace/mayhem-firmware"
       - "./build/docker-output:/workspace/output"
     environment:
-      - CLEAN_BUILD=0
-      - UPDATE_FIRMWARE=0
+      - CLEAN_BUILD=${CLEAN_BUILD:-0}
+      - UPDATE_FIRMWARE=${UPDATE_FIRMWARE:-0}
+      - MAYHEM_RELEASE=${MAYHEM_RELEASE:-}
+      - FIRMWARE_VERSION=${FIRMWARE_VERSION:-}
     command: ["ninja"]
 
   # Clean build variant
@@ -48,7 +53,9 @@ services:
       - "./build/docker-output:/workspace/output"
     environment:
       - CLEAN_BUILD=1
-      - UPDATE_FIRMWARE=0
+      - UPDATE_FIRMWARE=${UPDATE_FIRMWARE:-0}
+      - MAYHEM_RELEASE=${MAYHEM_RELEASE:-}
+      - FIRMWARE_VERSION=${FIRMWARE_VERSION:-}
     command: ["make"]
 
   # Interactive shell for debugging
@@ -62,8 +69,10 @@ services:
       - "mayhem-firmware:/workspace/mayhem-firmware"
       - "./build/docker-output:/workspace/output"
     environment:
-      - CLEAN_BUILD=0
-      - UPDATE_FIRMWARE=0
+      - CLEAN_BUILD=${CLEAN_BUILD:-0}
+      - UPDATE_FIRMWARE=${UPDATE_FIRMWARE:-0}
+      - MAYHEM_RELEASE=${MAYHEM_RELEASE:-}
+      - FIRMWARE_VERSION=${FIRMWARE_VERSION:-}
     command: ["bash"]
     stdin_open: true
     tty: true

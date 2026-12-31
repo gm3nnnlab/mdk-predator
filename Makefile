@@ -110,9 +110,17 @@ TEST_INTEGRATION_BIN = $(patsubst $(TEST_DIR)/integration/%.c,$(TEST_BIN_DIR)/in
 ALL_TEST_BIN = $(TEST_AUTOMOTIVE_BIN) $(TEST_WIRELESS_BIN) $(TEST_CRYPTO_BIN) $(TEST_INTEGRATION_BIN)
 
 # Test targets
-.PHONY: test test-build test-run test-automotive test-wireless test-crypto test-integration test-clean
+.PHONY: test test-build test-run test-automotive test-wireless test-crypto test-integration test-scripts test-clean
 
-test: test-build test-run
+test: test-build test-run test-scripts
+
+# Checks the .ppma linker script, needs only Python
+test-scripts:
+	@if command -v python3 >/dev/null 2>&1; then \
+		python3 tests/scripts/test_build_ppma.py; \
+	else \
+		echo "Skipping build script tests: python3 not found"; \
+	fi
 
 test-build: $(ALL_TEST_BIN)
 

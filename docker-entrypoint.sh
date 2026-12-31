@@ -15,6 +15,8 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
+BUILD_PPMA=/workspace/mdk-predator/scripts/build_ppma.py
+
 print_info() {
     echo -e "${GREEN}[INFO]${NC} $1"
 }
@@ -33,22 +35,14 @@ print_step() {
 
 # Function to clone mayhem firmware if needed
 clone_mayhem_firmware() {
-    if [ ! -d "/workspace/mayhem-firmware/.git" ]; then
-        print_step "Mayhem firmware not found, cloning from GitHub..."
-        cd /workspace
-        git clone --depth 1 https://github.com/portapack-mayhem/mayhem-firmware.git
-        cd mayhem-firmware
-        git submodule update --init --recursive
-        print_info "Mayhem firmware cloned successfully"
+    if [ ! -d "/workspace/mayhem-firmware/.git" ] || [ "$UPDATE_FIRMWARE" = "1" ] || [ -n "$MAYHEM_RELEASE" ]; then
+        local args=(--mayhem /workspace/mayhem-firmware --fetch)
+        if [ -n "$MAYHEM_RELEASE" ]; then
+            args+=(--release "$MAYHEM_RELEASE")
+        fi
+        python3 "$BUILD_PPMA" "${args[@]}"
     else
         print_info "Mayhem firmware already present"
-        cd /workspace/mayhem-firmware
-        # Update if requested
-        if [ "$UPDATE_FIRMWARE" = "1" ]; then
-            print_step "Updating mayhem firmware..."
-            git pull
-            git submodule update --init --recursive
-        fi
     fi
 }
 
@@ -182,103 +176,6 @@ verify_submodules() {
     cd /workspace
 }
 
-# Function to integrate mdk-predator with mayhem firmware
-integrate_mdk_predator() {
-    print_step "Integrating MDK-Predator with Mayhem firmware..."
-
-    local external_dir="/workspace/mayhem-firmware/firmware/application/external/mdk_predator"
-
-    # Clean previous integration if exists
-    if [ -d "$external_dir" ]; then
-        print_warning "Removing previous integration..."
-        rm -rf "$external_dir"
-    fi
-
-    # Create external app directory
-    mkdir -p "$external_dir"
-
-    # Copy application files
-    if [ -d "/workspace/mdk-predator/app" ]; then
-        print_info "Copying application files..."
-        cp -r /workspace/mdk-predator/app/* "$external_dir/"
-    else
-        print_error "MDK-Predator app directory not found!"
-        exit 1
-    fi
-
-    # Copy source files
-    if [ -d "/workspace/mdk-predator/src" ]; then
-        print_info "Copying source files..."
-        cp -r /workspace/mdk-predator/src "$external_dir/"
-    else
-        print_error "MDK-Predator src directory not found!"
-        exit 1
-    fi
-
-    # Copy include files
-    if [ -d "/workspace/mdk-predator/include" ]; then
-        print_info "Copying include files..."
-        cp -r /workspace/mdk-predator/include "$external_dir/"
-    else
-        print_error "MDK-Predator include directory not found!"
-        exit 1
-    fi
-
-    # Copy hardware abstraction layer
-    cp -r /workspace/mdk-predator/hal "$external_dir/"
-
-    # Copy configuration
-    if [ -f "/workspace/mdk-predator/mdk_predator.conf" ]; then
-        print_info "Copying configuration..."
-        cp /workspace/mdk-predator/mdk_predator.conf "$external_dir/"
-    fi
-
-    # Register in external.cmake
-    local external_cmake="/workspace/mayhem-firmware/firmware/application/external/external.cmake"
-
-    if [ -f "$external_cmake" ]; then
-        print_info "Registering MDK-Predator in external.cmake..."
-
-        # Check if already registered
-        if ! grep -q "external/mdk_predator/mdk_predator_core.cpp" "$external_cmake" 2>/dev/null; then
-            # Backup the original file
-            cp "$external_cmake" "$external_cmake.backup"
-
-            # Add MDK-Predator sources to EXTCPPSRC and app to EXTAPPLIST
-        awk '
-            # Drop an earlier registration first, so an old layout is replaced
-            /external\/mdk_predator\// || /^[ \t]*#?mdk_predator[ \t\r]*$/ { next }
-            /^set\(EXTCPPSRC/ {
-                print
-                print "\t#mdk_predator"
-                print "\texternal/mdk_predator/main.cpp"
-                print "\texternal/mdk_predator/mdk_predator_app.cpp"
-                print "\texternal/mdk_predator/mdk_predator_core.cpp"
-                next
-            }
-            /^set\(EXTAPPLIST/ {
-                print
-                print "\tmdk_predator"
-                next
-            }
-            { print }
-            END {
-                print "set_source_files_properties(external/mdk_predator/mdk_predator_app.cpp external/mdk_predator/mdk_predator_core.cpp external/mdk_predator/main.cpp PROPERTIES INCLUDE_DIRECTORIES \"${CMAKE_CURRENT_LIST_DIR}/mdk_predator;${CMAKE_CURRENT_LIST_DIR}/mdk_predator/include\")"
-            }
-        ' "$external_cmake.backup" > "$external_cmake"
-
-            print_info "MDK-Predator registered in external.cmake"
-        else
-            print_info "MDK-Predator already registered in external.cmake"
-        fi
-    else
-        print_warning "external.cmake not found - build may fail!"
-        print_warning "This might be an older version of mayhem-firmware"
-    fi
-
-    print_info "Integration complete"
-}
-
 # Function to build libopencm3
 build_libopencm3() {
     print_step "Building libopencm3 library..."
@@ -321,50 +218,23 @@ build_libopencm3() {
     cd /workspace
 }
 
-# Function to build with make
-build_with_make() {
-    print_step "Building with Make..."
-    cd /workspace/mayhem-firmware
-
+# Function to build the .ppma (see scripts/build_ppma.py)
+build_application() {
     # Clean previous build if requested
     if [ "$CLEAN_BUILD" = "1" ]; then
         print_info "Cleaning previous build..."
-        rm -rf build
+        rm -rf /workspace/mayhem-firmware/build
     fi
 
-    mkdir -p build
-    cd build
-
-    print_info "Running CMake configuration..."
-    cmake ..
-
-    print_info "Building external apps (including mdk_predator)..."
-    make application "$@"
-
-    print_info "Build completed successfully!"
-}
-
-# Function to build with ninja
-build_with_ninja() {
-    print_step "Building with Ninja..."
-    cd /workspace/mayhem-firmware
-
-    # Clean previous build if requested
-    if [ "$CLEAN_BUILD" = "1" ]; then
-        print_info "Cleaning previous build..."
-        rm -rf build
+    if [ -n "$FIRMWARE_VERSION" ]; then
+        set -- --firmware-version "$FIRMWARE_VERSION" "$@"
     fi
 
-    mkdir -p build
-    cd build
-
-    print_info "Running CMake configuration..."
-    cmake -G Ninja ..
-
-    print_info "Building external apps (including mdk_predator)..."
-    ninja application "$@"
-
-    print_info "Build completed successfully!"
+    if ! python3 "$BUILD_PPMA" --mayhem /workspace/mayhem-firmware "$@"; then
+        print_error "Build failed"
+        print_info "To switch to the latest stable Mayhem release, run docker-build with --update-firmware"
+        exit 1
+    fi
 }
 
 # Function to copy output files
@@ -435,19 +305,16 @@ do_build() {
     # Build libopencm3 first (generates nvic.h and other headers)
     build_libopencm3
 
-    # Integrate mdk-predator
-    integrate_mdk_predator
-
     # Build based on command
     if [ "$1" = "ninja" ]; then
         shift
-        build_with_ninja "$@"
+        build_application --generator Ninja "$@"
     else
         # Remove 'make' if it's the first argument
         if [ "$1" = "make" ]; then
             shift
         fi
-        build_with_make "$@"
+        build_application --generator "Unix Makefiles" "$@"
     fi
 
     # Copy output

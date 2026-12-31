@@ -67,6 +67,9 @@ make test-crypto
 
 # Integration tests
 make test-integration
+
+# Build script tests (needs only Python)
+make test-scripts
 ```
 
 ### Clean Test Build

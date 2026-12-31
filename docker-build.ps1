@@ -8,6 +8,7 @@
 param(
     [switch]$Clean,
     [switch]$UpdateFirmware,
+    [string]$Release = "",
     [switch]$Ninja,
     [switch]$Shell,
     [switch]$Rebuild,
@@ -38,7 +39,8 @@ Build MDK-Predator using Docker (no local dependencies required!)
 
 OPTIONS:
     -Clean              Clean build (remove previous build artifacts)
-    -UpdateFirmware     Update mayhem firmware from git (includes submodules)
+    -UpdateFirmware     Get the latest stable Mayhem release
+    -Release <tag>      Mayhem release that is on the device, for example v3.0.0
     -Ninja              Use Ninja build system (faster than Make)
     -Shell              Open interactive shell in container for debugging
     -Rebuild            Rebuild Docker image (use after pulling updates)
@@ -127,6 +129,7 @@ if (!(Test-Path "build\docker-output")) {
 # Set environment variables
 $env:CLEAN_BUILD = if ($Clean) { "1" } else { "0" }
 $env:UPDATE_FIRMWARE = if ($UpdateFirmware) { "1" } else { "0" }
+if ($Release) { $env:MAYHEM_RELEASE = $Release }
 
 Write-Info "MDK-Predator Docker Build"
 Write-Host ""

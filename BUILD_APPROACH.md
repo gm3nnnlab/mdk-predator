@@ -119,45 +119,25 @@ This is similar to how Android apps work on top of Android OS.
 
 All three build scripts (`build_portapack_app.sh`, `build_portapack_app.ps1`, `build_portapack_app_wsl.sh`) follow the same process:
 
-1. **Download Mayhem Firmware** (if needed)
-   - Clones from: https://github.com/portapack-mayhem/mayhem-firmware
-   - Only needed for build headers and CMake configuration
-   - Shallow clone (--depth 1) for faster download
+They call `scripts/build_ppma.py`, which will:
 
-2. **Integrate MDK-Predator**
-   - Copies files to `firmware/application/external/mdk_predator/`:
-     - `app/*` (application wrapper including main.cpp)
-     - `src/*` (core implementation)
-     - `include/*` (headers)
-     - `mdk_predator.conf` (configuration)
-   - **Registers MDK-Predator in `external/external.cmake`:**
-     - Adds source files to `EXTCPPSRC` variable
-     - Adds app name to `EXTAPPLIST` variable
-     - This step is **critical** - without it, the build system won't compile MDK-Predator
+1. Get the Mayhem release source, if asked (latest stable, or the one given with `--release`)
+2. Build that firmware **without** MDK-Predator, with the compiler Mayhem uses (ARM GCC 9.2.1)
+3. Compile the app and link it against the function addresses of that firmware
+4. Check that every address the app uses belongs to the right firmware function
+5. Write `mdk_predator.ppma`
 
-3. **Configure with CMake**
-   - Sets up build environment
-   - Detects ARM toolchain
-   - Configures for external apps only
-
-4. **Build Application**
-   - Runs `make application` target
-   - Compiles the application including external apps
-   - Generates `.ppma` files
-
-5. **Copy Output**
-   - Extracts `mdk_predator.ppma` from build directory
-   - Copies to `build/portapack/` with config and README
+The result is copied to `build/portapack/` with config and README.
 
 ### Build Targets Explained
 
 The Mayhem firmware build system has multiple targets:
 
 - `make firmware` - Builds entire firmware (kernel + all apps)
-- `make application` - Builds the application (which includes external apps) → **USED BY OUR SCRIPTS**
+- `make application` - Builds the application (which includes external apps) → **USED BY OUR SCRIPTS** to get the firmware addresses
 - `make clean` - Cleans build artifacts
 
-Our scripts specifically use `make application` to build the application with external apps.
+MDK-Predator is not part of that build. It is linked afterwards, against the finished firmware.
 
 ## Integration Verification
 
@@ -184,41 +164,13 @@ MDK-Predator includes all necessary files for external app integration:
 ✅ **Configuration**
 - `mdk_predator.conf` - Runtime configuration
 
-### CMake Registration
+### Why the App Is Not Registered in external.cmake
 
-The build scripts automatically register MDK-Predator in the Mayhem firmware's `external/external.cmake` file by adding:
+An app that is built as part of the firmware changes where the firmware functions end up. Its `.ppma` then calls wrong addresses on a released firmware. The build tool removes a registration that older versions of our scripts made, and moves the old copy of the app out of the way.
 
-**Source files to `EXTCPPSRC`:**
-```cmake
-#mdk_predator
-external/mdk_predator/main.cpp
-external/mdk_predator/mdk_predator_app.cpp
-external/mdk_predator/src/mdk_predator.c
-external/mdk_predator/src/automotive/key_fob_analyzer.c
-external/mdk_predator/src/automotive/rolling_code_tester.c
-external/mdk_predator/src/wireless/wifi_analyzer.c
-external/mdk_predator/src/wireless/bluetooth_analyzer.c
-external/mdk_predator/src/wireless/subghz_analyzer.c
-external/mdk_predator/src/crypto/crypto_analyzer.c
-```
+### Address Check
 
-**App name to `EXTAPPLIST`:**
-```cmake
-mdk_predator
-```
-
-This registration is **essential** - without it, the CMake build system won't compile MDK-Predator.
-
-### File Verification
-
-**NEW:** The build scripts now automatically verify all files are properly linked before building:
-
-1. **File Existence Check**: Verifies all 20+ source, header, and configuration files are copied
-2. **CMake Registration Check**: Confirms all files are registered in `external.cmake`
-3. **Structure Validation**: Ensures directory structure is intact
-4. **Early Failure**: Stops build immediately if any file is missing or not linked
-
-This verification step prevents cryptic build errors and ensures a successful build.
+The build stops if the app uses an address that is not the matching function of the firmware.
 
 ### Build Configuration Verification (Legacy)
 

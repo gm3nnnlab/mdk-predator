@@ -246,7 +246,9 @@ See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for complete instructions on:
 
 **PortaPack Build Options:**
 - `-i, --install-deps` / `-InstallDeps`: Install build dependencies automatically
-- `-d, --download-firmware` / `-DownloadFirmware`: Download Mayhem firmware from GitHub
+- `-d, --download-firmware` / `-DownloadFirmware`: Download the Mayhem firmware source from GitHub
+- `-r, --release` / `-Release`: Mayhem release to build for (default: latest stable). It has to be the release on your device
+- `-f, --firmware-version` / `-FirmwareVersion`: Version shown on the device, if the source is not at a release
 - `-m, --mayhem` / `-MayhemPath`: Specify path to Mayhem firmware
 - `-c, --clean` / `-Clean`: Clean before building
 - `-o, --output` / `-OutputDir`: Custom output directory
