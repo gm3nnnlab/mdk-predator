@@ -31,7 +31,7 @@ If you already have dependencies installed:
 
 ```powershell
 # First download Mayhem firmware if you haven't:
-git clone --depth 1 https://github.com/portapack-mayhem/mayhem-firmware.git
+git clone --depth 1 --branch v3.0.0 https://github.com/portapack-mayhem/mayhem-firmware.git
 
 # Then build:
 .\scripts\simple_build_windows.ps1 -MayhemPath .\mayhem-firmware
@@ -62,8 +62,9 @@ If you want to fix it manually:
 2. Run CMake with explicit generator:
    ```powershell
    cd mayhem-firmware\build
+   $env:VERSION_STRING = "v3.0.0-mdk"
    cmake .. -G "MinGW Makefiles"
-   make application
+   make ppfw
    ```
 
 ## Why This Error Happens

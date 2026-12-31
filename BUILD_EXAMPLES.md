@@ -52,10 +52,10 @@ scripts\build_portapack_app.bat --install-deps --download-firmware
    - Initializes submodules
    - Default location: `build/mayhem-firmware/`
 
-3. **Builds Application**:
+3. **Builds Firmware and Apps**:
    - Integrates MDK-Predator with Mayhem firmware
-   - Compiles external application ONLY (not full firmware)
-   - Creates `mdk_predator.ppma` file
+   - Compiles the firmware and all apps
+   - Creates one package, `mayhem_v3.0.0-mdk.ppfw.tar`
    - Output in: `build/portapack/`
 
 ## Library Build Examples
@@ -301,12 +301,13 @@ ls -lh build/lib/libmdk_predator.a
 ### Verify PortaPack Build
 
 ```bash
-# Check application exists
-ls -lh build/portapack/mdk_predator.ppma
+# Check package exists
+ls -lh build/portapack/*.ppfw.tar
 
 # Check all files present
 ls -la build/portapack/
 # Should show:
+# - mayhem_v3.0.0-mdk.ppfw.tar
 # - mdk_predator.ppma
 # - mdk_predator.conf
 # - README.txt
@@ -341,15 +342,14 @@ jobs:
     steps:
       - uses: actions/checkout@v2
       
-      - name: Install dependencies and build
-        run: |
-          ./scripts/build_portapack_app.sh --install-deps --download-firmware
+      - name: Build
+        run: ./docker-build.sh
       
       - name: Upload artifact
         uses: actions/upload-artifact@v2
         with:
-          name: mdk_predator.ppma
-          path: build/portapack/mdk_predator.ppma
+          name: mdk_predator
+          path: build/docker-output/
 ```
 
 ## Summary

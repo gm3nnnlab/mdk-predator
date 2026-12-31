@@ -235,18 +235,18 @@ Docker provides a pre-configured environment with all ARM toolchain dependencies
 
 ### PortaPack Build
 
-Building the external app (`.ppma` file):
+Building the firmware package with the external app:
 
 1. Requires: Mayhem firmware source
 2. Integrates with: `external.cmake` in firmware
-3. Output: `mdk_predator.ppma` (deployable app file)
+3. Output: `mayhem_<version>-mdk.ppfw.tar` (firmware and all matching apps)
 4. **Recommended:** Use `scripts/build_portapack_app.sh` (or `.ps1` for Windows)
 
 The build script automatically:
-- Downloads Mayhem firmware (if needed)
+- Downloads Mayhem firmware at the version in `mayhem-version.txt`
 - Copies files to correct location
 - Registers app in external.cmake
-- Builds external app only (fast)
+- Builds firmware and apps together, because the app works only with that firmware
 
 ---
 
@@ -333,8 +333,10 @@ bool my_function(uint32_t frequency) {
 
 4. **Deployment to PortaPack**
    - Build PortaPack app: `./scripts/build_portapack_app.sh`
-   - Output: `build/portapack/mdk_predator.ppma`
-   - Copy to SD card: `/APPS/mdk_predator.ppma`
+   - Output: `build/portapack/mayhem_<version>-mdk.ppfw.tar` (firmware and all matching apps)
+   - Copy to SD card: `/FIRMWARE/`, then install with Utilities > Flash Utility
+   - Never install `mdk_predator.ppma` alone: it works only with the firmware from the same build
+   - The Mayhem version is set in `mayhem-version.txt`
    - Test on hardware
 
 ### Working with Module-Specific Code
@@ -766,7 +768,7 @@ Version format: `MAJOR.MINOR.PATCH` (semver)
 
 ### Deployment
 
-Current stable build: Check `build/portapack/mdk_predator.ppma` after build
+Current stable build: Check `build/portapack/` after build
 
 Older versions: Check GitHub releases
 

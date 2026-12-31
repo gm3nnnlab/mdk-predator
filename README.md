@@ -65,7 +65,7 @@ MDK-Predator
 
 ### Getting the App on Your PortaPack
 
-**Quick Answer**: Copy `mdk_predator.ppma` to SD card `/APPS/` folder, insert SD card, launch from Apps menu!
+**Quick Answer**: Build the package, copy the `.ppfw.tar` file to `/FIRMWARE/` on the SD card, and install it with Utilities > Flash Utility. The package holds the app and the matching Mayhem firmware; the app does not run on other firmware builds.
 
 **Full Instructions**: See [HOW_TO_DEPLOY.md](HOW_TO_DEPLOY.md) for complete deployment guide.
 
@@ -95,7 +95,7 @@ chmod +x docker-build.sh  # First time only
 ./docker-build.sh
 ```
 
-**Output:** `build/docker-output/mdk_predator.ppma`
+**Output:** `build/docker-output/` with the firmware package (`.ppfw.tar`), config and `README.txt`
 
 **Requirements:**
 - Docker Desktop (Windows/macOS) or Docker Engine (Linux)
@@ -143,11 +143,11 @@ scripts\build_portapack_app.bat --install-deps --download-firmware
 
 This will:
 1. Install ARM toolchain, CMake, Python, and other dependencies
-2. Download the Mayhem firmware from GitHub
-3. Build the MDK-Predator application (.ppma file)
+2. Download the Mayhem firmware version set in `mayhem-version.txt`
+3. Build the firmware and all apps, MDK-Predator included, as one package
 4. Place output in `build/portapack/`
 
-**Note:** For Windows users, Docker build is recommended. If using native build, WSL provides better compatibility than native Windows. See [BUILD_APPROACH.md](BUILD_APPROACH.md) for details.
+**Note:** Docker build is recommended: it has the compiler version that Mayhem expects (9.2.1). Newer versions can fail to build the full firmware. If using native build, WSL provides better compatibility than native Windows. See [BUILD_APPROACH.md](BUILD_APPROACH.md) for details.
 
 **Windows Build Issues?** See [scripts/WINDOWS_BUILD_FIXES.md](scripts/WINDOWS_BUILD_FIXES.md) for solutions to common CMake/nmake errors.
 

@@ -6,7 +6,6 @@ Get up and running with MDK-Predator on your HackRF PortaPack H4M in 5 minutes!
 
 - ✅ HackRF One with PortaPack H4M
 - ✅ Mayhem-MDK module installed
-- ✅ Mayhem firmware 1.7.0+ installed
 - ✅ MicroSD card (8GB+, FAT32 formatted)
 - ✅ Appropriate antenna (315/433/868/915 MHz or 2.4 GHz)
 
@@ -14,11 +13,7 @@ Get up and running with MDK-Predator on your HackRF PortaPack H4M in 5 minutes!
 
 ### Step 1: Get the Application
 
-**Option A: Download Pre-built (Easiest)**
-1. Download `mdk_predator.ppma` from [Releases](https://github.com/limbo111111/mdk-predator/releases)
-
-**Option B: Build from Source**
-1. See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for build instructions
+Build the firmware package with `./docker-build.sh` (or `docker-build.ps1`), see [DOCKER_QUICKSTART.md](DOCKER_QUICKSTART.md).
 
 ### Step 2: Prepare SD Card
 
@@ -26,8 +21,8 @@ Create this folder structure on your SD card:
 
 ```
 SD_CARD/
-├── APPS/
-│   └── mdk_predator.ppma
+├── FIRMWARE/
+│   └── mayhem_v3.0.0-mdk.ppfw.tar
 └── MDK-PREDATOR/
     ├── config/
     │   └── mdk_predator.conf
@@ -36,8 +31,9 @@ SD_CARD/
 
 Copy files:
 ```bash
-# Copy application
-cp mdk_predator.ppma /path/to/sd_card/APPS/
+# Copy the firmware package (the app is inside)
+mkdir -p /path/to/sd_card/FIRMWARE
+cp mayhem_v3.0.0-mdk.ppfw.tar /path/to/sd_card/FIRMWARE/
 
 # Copy configuration
 mkdir -p /path/to/sd_card/MDK-PREDATOR/config
@@ -48,8 +44,8 @@ cp mdk_predator.conf /path/to/sd_card/MDK-PREDATOR/config/
 
 1. Insert SD card into PortaPack
 2. Power on your device
-3. Navigate to **Apps** menu
-4. Select **MDK-Predator**
+3. Open **Utilities** > **Flash Utility** and select the `.ppfw.tar` file. This replaces the firmware and the apps
+4. After the restart, open **Utilities** > **MDK-Predator**
 5. Application will initialize and show main menu
 
 ## Using MDK-Predator
@@ -196,7 +192,7 @@ log_all_activity=true         # Log everything
 ### App Won't Start
 - Check SD card is FAT32 formatted
 - Verify file is in `/APPS/` directory
-- Confirm firmware is 1.7.0 or later
+- Confirm the version in the title bar starts with `v3.0.0-md`
 
 ### No Signals Detected
 - Verify correct antenna for frequency
@@ -266,4 +262,4 @@ Based on the Flipper Zero Predator Security Suite, adapted for the Mayhem-MDK pl
 
 🔐 **Remember**: Only for authorized security research. You are responsible for compliance with all applicable laws.
 
-**Ready to start?** Launch MDK-Predator from your PortaPack Apps menu!
+**Ready to start?** Launch MDK-Predator from the Utilities menu!

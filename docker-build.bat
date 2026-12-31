@@ -38,7 +38,7 @@ echo Build MDK-Predator using Docker (no local dependencies required!)
 echo.
 echo OPTIONS:
 echo     -c, --clean             Clean build (remove previous build artifacts)
-echo     -u, --update-firmware   Update mayhem firmware from git (includes submodules)
+echo     -u, --update-firmware   Fetch the pinned Mayhem version again
 echo     -n, --ninja             Use Ninja build system (faster than Make)
 echo     -s, --shell             Open interactive shell in container for debugging
 echo     -r, --rebuild           Rebuild Docker image (use after pulling updates)
@@ -60,7 +60,7 @@ echo REQUIREMENTS:
 echo     - Docker Desktop for Windows
 echo.
 echo OUTPUT:
-echo     Built files will be in: build\docker-output\mdk_predator.ppma
+echo     Built files will be in: build\docker-output\
 echo.
 exit /b 0
 
@@ -133,17 +133,19 @@ if %OPEN_SHELL%==1 (
         %DOCKER_COMPOSE% run --rm mdk-predator-build
     )
     
+    if errorlevel 1 (
+        echo [ERROR] Build failed. See the messages above.
+        exit /b 1
+    )
     echo.
     echo [INFO] Build completed!
     echo.
     echo [INFO] Output files:
     dir build\docker-output\ 2>nul
     echo.
-    echo [INFO] Next steps:
-    echo   1. Copy build\docker-output\mdk_predator.ppma to SD card /APPS/ directory
-    echo   2. Copy build\docker-output\mdk_predator.conf to SD card /MDK-PREDATOR/config/
-    echo   3. Insert SD card into PortaPack
-    echo   4. Launch from Apps menu
+    echo [INFO] Next steps: see build\docker-output\README.txt
+    echo   Install the .ppfw.tar package: firmware and apps together.
+    echo   Copying only mdk_predator.ppma is not enough.
     echo.
 )
 

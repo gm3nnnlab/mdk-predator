@@ -31,25 +31,16 @@ print_step() {
     echo -e "${BLUE}==>${NC} $1"
 }
 
-# Function to clone mayhem firmware if needed
+# Version pin, package build and output steps, shared with the native scripts
+COMMON_SCRIPT="/workspace/mdk-predator/scripts/mayhem_common.sh"
+if [ -f "$COMMON_SCRIPT" ]; then
+    . "$COMMON_SCRIPT"
+fi
+
+# Function to get mayhem firmware at the pinned version
 clone_mayhem_firmware() {
-    if [ ! -d "/workspace/mayhem-firmware/.git" ]; then
-        print_step "Mayhem firmware not found, cloning from GitHub..."
-        cd /workspace
-        git clone --depth 1 https://github.com/portapack-mayhem/mayhem-firmware.git
-        cd mayhem-firmware
-        git submodule update --init --recursive
-        print_info "Mayhem firmware cloned successfully"
-    else
-        print_info "Mayhem firmware already present"
-        cd /workspace/mayhem-firmware
-        # Update if requested
-        if [ "$UPDATE_FIRMWARE" = "1" ]; then
-            print_step "Updating mayhem firmware..."
-            git pull
-            git submodule update --init --recursive
-        fi
-    fi
+    print_step "Getting mayhem firmware $(mayhem_version)..."
+    fetch_mayhem /workspace/mayhem-firmware "${UPDATE_FIRMWARE:-0}"
 }
 
 # Function to verify submodules are initialized
@@ -303,7 +294,7 @@ build_libopencm3() {
     print_info "Building libopencm3 for LPC43xx (this may take a few minutes)..."
 
     # Build libopencm3
-    if ! make TARGETS=lpc43xx 2>&1; then
+    if ! make TARGETS="lpc43xx/m0 lpc43xx/m4" 2>&1; then
         print_error "libopencm3 build failed"
         cd /workspace
         exit 1
@@ -324,94 +315,33 @@ build_libopencm3() {
 # Function to build with make
 build_with_make() {
     print_step "Building with Make..."
-    cd /workspace/mayhem-firmware
 
-    # Clean previous build if requested
     if [ "$CLEAN_BUILD" = "1" ]; then
         print_info "Cleaning previous build..."
-        rm -rf build
+        rm -rf /workspace/mayhem-firmware/build
     fi
 
-    mkdir -p build
-    cd build
-
-    print_info "Running CMake configuration..."
-    cmake ..
-
-    print_info "Building external apps (including mdk_predator)..."
-    make application "$@"
-
+    build_mayhem_package /workspace/mayhem-firmware make "$@"
     print_info "Build completed successfully!"
 }
 
 # Function to build with ninja
 build_with_ninja() {
     print_step "Building with Ninja..."
-    cd /workspace/mayhem-firmware
 
-    # Clean previous build if requested
     if [ "$CLEAN_BUILD" = "1" ]; then
         print_info "Cleaning previous build..."
-        rm -rf build
+        rm -rf /workspace/mayhem-firmware/build
     fi
 
-    mkdir -p build
-    cd build
-
-    print_info "Running CMake configuration..."
-    cmake -G Ninja ..
-
-    print_info "Building external apps (including mdk_predator)..."
-    ninja application "$@"
-
+    build_mayhem_package /workspace/mayhem-firmware ninja "$@"
     print_info "Build completed successfully!"
 }
 
 # Function to copy output files
 copy_output() {
     print_step "Copying output files..."
-
-    local app_file="/workspace/mayhem-firmware/build/firmware/application/mdk_predator.ppma"
-
-    if [ -f "$app_file" ]; then
-        mkdir -p /workspace/output
-        cp "$app_file" /workspace/output/
-
-        # Copy configuration if exists
-        if [ -f "/workspace/mdk-predator/mdk_predator.conf" ]; then
-            cp /workspace/mdk-predator/mdk_predator.conf /workspace/output/
-        fi
-
-        # Create README
-        cat > /workspace/output/README.txt << EOF
-MDK-Predator PortaPack Application
-===================================
-
-Built on: $(date)
-
-Files:
-  - mdk_predator.ppma       Application binary
-  - mdk_predator.conf       Configuration file (if present)
-
-Installation:
-  1. Format SD card as FAT32
-  2. Create directory structure:
-     /APPS/
-     /MDK-PREDATOR/config/
-  3. Copy mdk_predator.ppma to /APPS/
-  4. Copy mdk_predator.conf to /MDK-PREDATOR/config/ (if present)
-  5. Insert SD card into PortaPack and launch from Apps menu
-
-See documentation for detailed instructions.
-EOF
-
-        print_info "Output copied to /workspace/output/"
-        ls -lh /workspace/output/
-    else
-        print_error "Built application not found: $app_file"
-        print_error "Build may have failed!"
-        exit 1
-    fi
+    copy_install_files /workspace/mayhem-firmware /workspace/output
 }
 
 # Main build function
@@ -426,7 +356,12 @@ do_build() {
         exit 1
     fi
 
-    # Clone/update mayhem firmware
+    if [ ! -f "$COMMON_SCRIPT" ]; then
+        print_error "Not found: $COMMON_SCRIPT. Please update your mdk-predator source."
+        exit 1
+    fi
+
+    # Get mayhem firmware at the pinned version
     clone_mayhem_firmware
 
     # Verify submodules are initialized
@@ -455,7 +390,9 @@ do_build() {
 
     echo ""
     print_info "Build process completed successfully!"
-    print_info "Your mdk_predator.ppma file is in /workspace/output/"
+    print_info "The firmware package is in /workspace/output/ (build/docker-output on your computer)"
+    echo ""
+    print_install_steps "$(mayhem_build_label /workspace/mayhem-firmware)"
     echo ""
 }
 

@@ -38,7 +38,7 @@ Build MDK-Predator using Docker (no local dependencies required!)
 
 OPTIONS:
     -Clean              Clean build (remove previous build artifacts)
-    -UpdateFirmware     Update mayhem firmware from git (includes submodules)
+    -UpdateFirmware     Fetch the pinned Mayhem version again
     -Ninja              Use Ninja build system (faster than Make)
     -Shell              Open interactive shell in container for debugging
     -Rebuild            Rebuild Docker image (use after pulling updates)
@@ -71,7 +71,7 @@ REQUIREMENTS:
     - Docker Desktop for Windows
 
 OUTPUT:
-    Built files will be in: build\docker-output\mdk_predator.ppma
+    Built files will be in: build\docker-output\
 
 "@
 }
@@ -95,14 +95,14 @@ catch {
 }
 
 # Check if docker-compose is available
-$DockerCompose = "docker-compose"
+$UseComposePlugin = $false
 try {
     $null = & docker-compose version 2>$null
 }
 catch {
     try {
         $null = docker compose version
-        $DockerCompose = "docker", "compose"
+        $UseComposePlugin = $true
     }
     catch {
         Write-Error "docker-compose is not installed!"
@@ -113,10 +113,14 @@ catch {
     }
 }
 
+function Invoke-Compose {
+    if ($UseComposePlugin) { & docker compose @args } else { & docker-compose @args }
+}
+
 # Rebuild image if requested
 if ($Rebuild) {
     Write-Info "Rebuilding Docker image..."
-    & $DockerCompose build --no-cache
+    Invoke-Compose build --no-cache
 }
 
 # Create output directory
@@ -139,22 +143,27 @@ Write-Host ""
 
 if ($Shell) {
     Write-Info "Opening interactive shell..."
-    & $DockerCompose run --rm mdk-predator-shell
+    Invoke-Compose run --rm mdk-predator-shell
 }
 else {
     if ($Ninja) {
         Write-Info "Building with Ninja..."
-        & $DockerCompose run --rm mdk-predator-build-ninja
+        Invoke-Compose run --rm mdk-predator-build-ninja
     }
     elseif ($Clean) {
         Write-Info "Starting clean build..."
-        & $DockerCompose run --rm mdk-predator-build-clean
+        Invoke-Compose run --rm mdk-predator-build-clean
     }
     else {
         Write-Info "Starting build..."
-        & $DockerCompose run --rm mdk-predator-build
+        Invoke-Compose run --rm mdk-predator-build
     }
     
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "Build failed. See the messages above."
+        exit 1
+    }
+
     Write-Host ""
     Write-Info "Build completed!"
     Write-Host ""
@@ -166,10 +175,8 @@ else {
         Write-Warning "No output files found"
     }
     Write-Host ""
-    Write-Info "Next steps:"
-    Write-Host "  1. Copy build\docker-output\mdk_predator.ppma to SD card /APPS/ directory"
-    Write-Host "  2. Copy build\docker-output\mdk_predator.conf to SD card /MDK-PREDATOR/config/"
-    Write-Host "  3. Insert SD card into PortaPack"
-    Write-Host "  4. Launch from Apps menu"
+    Write-Info "Next steps: see build\docker-output\README.txt"
+    Write-Host "  Install the .ppfw.tar package (firmware and apps together)."
+    Write-Host "  Copying only mdk_predator.ppma is not enough."
     Write-Host ""
 }

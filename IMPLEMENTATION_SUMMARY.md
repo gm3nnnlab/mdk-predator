@@ -255,7 +255,7 @@ Main Menu
 ```bash
 # Clone repositories
 git clone https://github.com/limbo111111/mdk-predator.git
-git clone https://github.com/portapack-mayhem/mayhem-firmware.git
+git clone --branch v3.0.0 https://github.com/portapack-mayhem/mayhem-firmware.git
 
 # Build application
 cd mdk-predator

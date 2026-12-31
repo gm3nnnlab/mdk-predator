@@ -96,7 +96,7 @@ PS> .\scripts\build_portapack_app.ps1 -InstallDeps -DownloadFirmware
 ### Option 2: Simple Script (If Dependencies Already Installed)
 ```powershell
 # Download firmware first
-git clone --depth 1 https://github.com/portapack-mayhem/mayhem-firmware.git
+git clone --depth 1 --branch v3.0.0 https://github.com/portapack-mayhem/mayhem-firmware.git
 
 # Build
 .\scripts\simple_build_windows.ps1 -MayhemPath .\mayhem-firmware

@@ -76,20 +76,20 @@ If you prefer to integrate manually:
    mdk_predator
    ```
 
-4. Build the application (which includes external apps):
+4. Build the firmware and all apps as one package:
    ```bash
    cd /path/to/mayhem-firmware
    mkdir build
    cd build
-   cmake ..
-   make application
+   VERSION_STRING=v3.0.0-mdk cmake ..
+   make ppfw
    ```
 
 ### Output
 
 The build process will generate:
-- `build/firmware/application/mdk_predator.ppma` - PortaPack Mayhem Application file
-- Ready to copy to SD card
+- `build/firmware/portapack-mayhem_OCI.ppfw.tar` - Firmware and all matching apps, MDK-Predator included. Install this one
+- `build/firmware/application/mdk_predator.ppma` - The app alone. It works only with the firmware from the same build
 
 ## Features
 
@@ -164,9 +164,9 @@ The application provides a complete UI for all MDK-Predator modules.
 
 ## Usage
 
-1. Copy `mdk_predator.ppma` to your SD card in the `/APPS` directory
-2. Insert SD card into PortaPack
-3. Navigate to Apps menu on PortaPack
+1. Copy the `.ppfw.tar` package to `/FIRMWARE/` on your SD card
+2. On the PortaPack, install it with Utilities > Flash Utility
+3. After the restart, open the Utilities menu
 4. Select "MDK-Predator"
 5. Choose desired security module
 

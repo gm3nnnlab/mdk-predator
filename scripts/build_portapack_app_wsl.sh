@@ -41,6 +41,9 @@ print_error() {
     echo -e "${RED}[ERROR]${NC} $1"
 }
 
+# Version pin, package build and output steps, shared with the Docker build
+. "$SCRIPT_DIR/mayhem_common.sh"
+
 print_usage() {
     cat << EOF
 MDK-Predator PortaPack Application Build Script for WSL Debian
@@ -57,7 +60,7 @@ OPTIONS:
     -o, --output PATH          Output directory for built application (default: build/portapack)
     -c, --clean                Clean before building
     -i, --install-deps         Install required dependencies (ARM toolchain, CMake, Python)
-    -d, --download-firmware    Download Mayhem firmware if not present
+    -d, --download-firmware    Get Mayhem firmware at the version in mayhem-version.txt
     -h, --help                 Show this help message
 
 EXAMPLES:
@@ -76,10 +79,13 @@ EXAMPLES:
     # Custom output directory (can use Windows paths via /mnt/c/...)
     $0 -m ~/portapack-mayhem -o /mnt/c/Users/YourName/Desktop/output
 
+ENVIRONMENT:
+    MAYHEM_VERSION             Build another Mayhem tag or branch with -d
+
 REQUIREMENTS:
     - WSL with Debian or Ubuntu distribution
     - PortaPack Mayhem firmware source (can be auto-downloaded with -d)
-    - ARM toolchain (arm-none-eabi-gcc) (can be auto-installed with -i)
+    - ARM toolchain (arm-none-eabi-gcc 9.2.1; -i installs your system's version, which may be too new)
     - CMake 3.16+ (can be auto-installed with -i)
     - Python 3.7+ (can be auto-installed with -i)
 
@@ -237,42 +243,9 @@ download_mayhem_firmware() {
         print_info "Using default firmware location: $MAYHEM_PATH"
     fi
 
-    # Check if directory already exists
-    if [ -d "$MAYHEM_PATH" ]; then
-        print_warning "Directory already exists: $MAYHEM_PATH"
+    fetch_mayhem "$MAYHEM_PATH" || exit 1
 
-        # Check if it's a git repo
-        if [ -d "$MAYHEM_PATH/.git" ]; then
-            print_info "Updating existing Mayhem firmware..."
-            cd "$MAYHEM_PATH"
-            git pull
-            git submodule update --init --recursive
-            cd - > /dev/null
-            print_info "Firmware updated successfully"
-            echo ""
-            return
-        else
-            print_error "Directory exists but is not a git repository"
-            print_error "Please remove or specify a different path with -m"
-            exit 1
-        fi
-    fi
-
-    # Clone the firmware
-    print_info "Cloning Mayhem firmware from GitHub..."
-    print_info "This may take several minutes..."
-    echo ""
-
-    git clone --depth 1 https://github.com/portapack-mayhem/mayhem-firmware.git "$MAYHEM_PATH"
-
-    # Initialize submodules
-    print_info "Initializing submodules..."
-    cd "$MAYHEM_PATH"
-    git submodule update --init --recursive
-    cd - > /dev/null
-
-    echo ""
-    print_info "Mayhem firmware downloaded successfully to: $MAYHEM_PATH"
+    print_info "Mayhem $(mayhem_version) ready at: $MAYHEM_PATH"
     echo ""
 }
 
@@ -459,7 +432,7 @@ build_libopencm3() {
     print_info "Building libopencm3 for LPC43xx (this may take a few minutes)..."
 
     # Build libopencm3
-    if ! make TARGETS=lpc43xx 2>&1; then
+    if ! make TARGETS="lpc43xx/m0 lpc43xx/m4" 2>&1; then
         print_error "libopencm3 build failed"
         cd "$SCRIPT_DIR"
         exit 1
@@ -685,84 +658,12 @@ verify_file_links() {
 }
 
 build_application() {
-    print_info "Building PortaPack firmware with MDK-Predator..."
-
-    local build_dir="$MAYHEM_PATH/build"
-
-    # Create build directory
-    mkdir -p "$build_dir"
-    cd "$build_dir"
-
-    # Configure with CMake
-    print_info "Running CMake configuration..."
-    if ! cmake ..; then
-        print_error "CMake configuration failed"
-        exit 1
-    fi
-
-    echo ""
-
-    # Build application (which includes external apps)
-    print_info "Building application and external apps..."
-    if ! make application; then
-        print_error "Build failed"
-        exit 1
-    fi
-
-    cd - > /dev/null
-
-    echo ""
+    build_mayhem_package "$MAYHEM_PATH" make || exit 1
     print_info "Build complete"
-    echo ""
 }
 
 copy_output() {
-    print_info "Copying built application..."
-
-    local app_file="$MAYHEM_PATH/build/firmware/application/mdk_predator.ppma"
-
-    if [ ! -f "$app_file" ]; then
-        print_error "Built application not found: $app_file"
-        print_warning "Check build logs for errors"
-        exit 1
-    fi
-
-    # Create output directory
-    mkdir -p "$OUTPUT_DIR"
-
-    # Copy application
-    cp "$app_file" "$OUTPUT_DIR/"
-
-    # Copy configuration
-    cp "$MDK_ROOT/mdk_predator.conf" "$OUTPUT_DIR/"
-
-    # Create README
-    cat > "$OUTPUT_DIR/README.txt" << EOF
-MDK-Predator PortaPack Application
-===================================
-
-Files:
-  - mdk_predator.ppma       Application binary
-  - mdk_predator.conf       Configuration file
-
-Installation:
-  1. Format SD card as FAT32
-  2. Create directory structure:
-     /APPS/
-     /MDK-PREDATOR/config/
-  3. Copy mdk_predator.ppma to /APPS/
-  4. Copy mdk_predator.conf to /MDK-PREDATOR/config/
-  5. Insert SD card and launch from Apps menu
-
-See DEPLOYMENT.md for detailed instructions.
-EOF
-
-    echo ""
-    print_info "Application copied to: $OUTPUT_DIR"
-    print_info "  - mdk_predator.ppma"
-    print_info "  - mdk_predator.conf"
-    print_info "  - README.txt"
-    echo ""
+    copy_install_files "$MAYHEM_PATH" "$OUTPUT_DIR" || exit 1
 
     # If output is in WSL filesystem, show Windows path
     if [[ "$OUTPUT_DIR" == /home/* ]] || [[ "$OUTPUT_DIR" == /root/* ]]; then
@@ -881,13 +782,7 @@ echo "========================================"
 echo "Build Successful!"
 echo "========================================"
 echo ""
-echo "Application built: $OUTPUT_DIR/mdk_predator.ppma"
-echo ""
-echo "Next steps:"
-echo "  1. Copy mdk_predator.ppma to SD card /APPS/ directory"
-echo "  2. Copy mdk_predator.conf to SD card /MDK-PREDATOR/config/"
-echo "  3. Insert SD card into PortaPack"
-echo "  4. Launch from Apps menu"
+print_install_steps "$(mayhem_build_label "$MAYHEM_PATH")"
 echo ""
 echo "See docs/DEPLOYMENT.md for detailed installation instructions."
 echo ""

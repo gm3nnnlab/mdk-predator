@@ -4,11 +4,14 @@ This document provides a complete answer to: **"How do I get this app on my Port
 
 ## TL;DR (Too Long; Didn't Read)
 
-1. Download `mdk_predator.ppma` file
-2. Copy to SD card in `/APPS/` folder
-3. Insert SD card into PortaPack
-4. Launch from Apps menu
+1. Build the package with `./docker-build.sh` (or `docker-build.ps1`)
+2. Copy the `.ppfw.tar` file to `/FIRMWARE/` on the SD card
+3. Insert SD card into PortaPack and install the file with Utilities > Flash Utility
+4. After the restart, launch from the Utilities menu
 5. Done! ✓
+
+The package replaces the Mayhem firmware and the apps. The app works only with
+the firmware from the same build, so copying only `mdk_predator.ppma` is not enough.
 
 **Detailed instructions below...**
 
@@ -40,46 +43,26 @@ Before we start, let's understand what you have:
 
 ## Deployment Overview
 
-MDK-Predator can be deployed in two ways:
+MDK-Predator is an external app: it is stored on the SD card, but linked against
+one exact firmware build. The build produces both as one package, which the
+PortaPack installs from the SD card.
 
-### Method A: External App (Recommended) 🌟
-- Run from SD card
-- No firmware modification needed
-- Easy to install/uninstall
-- Can update independently
-
-### Method B: Integrated App
-- Built into firmware
-- Always available
-- Requires firmware rebuild
-- For advanced users
-
-**We recommend Method A for most users.**
-
-## Method A: SD Card Deployment (Recommended)
-
-This is the easiest and most common method.
+## Installing from the SD Card
 
 ### What You'll Need
 
 - ✅ Your HackRF + PortaPack + Mayhem-MDK hardware
 - ✅ MicroSD card (8GB or larger, formatted as FAT32)
 - ✅ Computer with SD card reader
-- ✅ MDK-Predator application file (`mdk_predator.ppma`)
+- ✅ The firmware package (`.ppfw.tar`) with MDK-Predator inside
 
 ### Step-by-Step Instructions
 
-#### Step 1: Get the Application File
+#### Step 1: Get the Package
 
-**Option A: Download Pre-built (Easiest)**
-
-1. Go to: https://github.com/limbo111111/mdk-predator/releases
-2. Download latest `mdk_predator.ppma` file
-3. Save to your computer
-
-**Option B: Build from Source**
-
-If no pre-built version is available, see "Building from Source" section below.
+Build it with Docker, see [DOCKER_QUICKSTART.md](DOCKER_QUICKSTART.md), or see
+"Building from Source" below. Use a downloaded `.ppma` file only together with the
+firmware package it was built with.
 
 #### Step 2: Prepare Your SD Card
 
@@ -122,7 +105,7 @@ On your SD card, create these folders:
 
 ```
 SD_CARD/
-├── APPS/                    ← Application files go here
+├── FIRMWARE/                ← The firmware package goes here
 ├── MDK-PREDATOR/
 │   ├── config/             ← Configuration files
 │   ├── logs/               ← Log files (created automatically)
@@ -135,15 +118,15 @@ You can create these folders:
 
 #### Step 3: Copy Files to SD Card
 
-**A. Copy Application**
+**A. Copy the Package**
 
-Copy `mdk_predator.ppma` to the `/APPS/` folder on your SD card.
+Copy the `.ppfw.tar` package to the `/FIRMWARE/` folder on your SD card.
 
 Your SD card should now have:
 ```
 SD_CARD/
-└── APPS/
-    └── mdk_predator.ppma  ← Application file here
+└── FIRMWARE/
+    └── mayhem_v3.0.0-mdk.ppfw.tar  ← Firmware package here
 ```
 
 **B. Copy Configuration**
@@ -154,8 +137,8 @@ SD_CARD/
 Your SD card should now have:
 ```
 SD_CARD/
-├── APPS/
-│   └── mdk_predator.ppma
+├── FIRMWARE/
+│   └── mayhem_v3.0.0-mdk.ppfw.tar
 └── MDK-PREDATOR/
     └── config/
         └── mdk_predator.conf  ← Config file here
@@ -176,13 +159,16 @@ SD_CARD/
 
 4. **Power on** your PortaPack
 
+5. **Install the package**: open **Utilities** → **Flash Utility** and select the
+   `.ppfw.tar` file. Keep the device powered until it has restarted.
+
 #### Step 5: Launch the Application
 
 1. Wait for PortaPack to fully boot (10-15 seconds)
 
-2. Navigate to **Apps** menu:
+2. Navigate to **Utilities** menu:
    - Use directional buttons/joystick
-   - Find "Apps" in main menu
+   - Find "Utilities" in main menu
    - Press Select/Enter
 
 3. Find **MDK-Predator** in app list:
@@ -202,13 +188,12 @@ SD_CARD/
 
 ### Troubleshooting SD Card Method
 
-**Problem**: App not visible in Apps menu
+**Problem**: App not visible in the Utilities menu
 
 **Solutions**:
-- Check file is in `/APPS/` (not in subdirectory)
+- Check that the version in the title bar starts with `v3.0.0-md`. If not, install the package from your build
 - Verify SD card is FAT32 format
 - Try removing and reinserting SD card
-- Check firmware version is 1.7.0 or later
 - Try different SD card
 
 **Problem**: "Init Failed" on launch
@@ -220,105 +205,12 @@ SD_CARD/
 - Delete config file and use defaults
 - Restart device
 
-## Method B: Firmware Integration
-
-This method builds MDK-Predator directly into the Mayhem firmware.
-
-### When to Use This Method
-
-- You want app always available (no SD card needed)
-- You're comfortable building firmware
-- You want fastest loading
-- You're an advanced user
-
-### Requirements
-
-- PortaPack Mayhem firmware source code
-- ARM toolchain (arm-none-eabi-gcc)
-- CMake 3.16 or later
-- Python 3.7 or later
-- Build tools (make, git)
-
-### Step-by-Step Instructions
-
-#### Step 1: Get the Source Code
-
-**A. Clone Mayhem Firmware**
-
-```bash
-# Clone the Mayhem firmware repository
-git clone https://github.com/portapack-mayhem/mayhem-firmware.git
-cd mayhem-firmware
-
-# Initialize submodules
-git submodule update --init --recursive
-```
-
-**B. Clone MDK-Predator**
-
-```bash
-# In a separate directory
-cd ..
-git clone https://github.com/limbo111111/mdk-predator.git
-```
-
-#### Step 2: Integrate MDK-Predator
-
-**Option A: Use Build Script (Easiest)**
-
-```bash
-cd mdk-predator
-./scripts/build_portapack_app.sh -m /path/to/mayhem-firmware
-```
-
-The script will:
-- Copy all necessary files
-- Configure the build
-- Build the application
-- Output `mdk_predator.ppma` file
-
-**Option B: Manual Integration**
-
-```bash
-# Create external app directory
-mkdir -p mayhem-firmware/firmware/application/external/mdk_predator
-
-# Copy application files
-cp -r mdk-predator/app/* mayhem-firmware/firmware/application/external/mdk_predator/
-
-# Copy source code
-cp -r mdk-predator/src mayhem-firmware/firmware/application/external/mdk_predator/
-cp -r mdk-predator/include mayhem-firmware/firmware/application/external/mdk_predator/
-
-# Copy configuration
-cp mdk-predator/mdk_predator.conf mayhem-firmware/firmware/application/external/mdk_predator/
-```
-
-#### Step 3: Build the Firmware
-
-```bash
-cd mayhem-firmware
-
-# Create build directory
-mkdir build
-cd build
-
-# Configure with CMake
-cmake ..
-
-# Build application (which includes external apps)
-make application
-```
-
-This will create: `firmware/application/external/mdk_predator.ppma`
-
-#### Step 4: Deploy
-
-Now follow Method A steps to copy the `.ppma` file to SD card!
-
 ## Building from Source (Detailed)
 
-If no pre-built application is available, here's how to build it yourself.
+Docker is the easiest way ([DOCKER_QUICKSTART.md](DOCKER_QUICKSTART.md)). To build
+without it you need arm-none-eabi-gcc 9.2.1 (9-2019-q4); newer versions can fail
+to build the full firmware. For the steps by hand, see
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ### Install Build Tools
 
@@ -346,7 +238,7 @@ brew install gcc-arm-embedded cmake python3
 
 ```bash
 # 1. Clone repositories
-git clone https://github.com/portapack-mayhem/mayhem-firmware.git
+git clone --branch v3.0.0 https://github.com/portapack-mayhem/mayhem-firmware.git
 git clone https://github.com/limbo111111/mdk-predator.git
 
 # 2. Run build script
@@ -354,7 +246,7 @@ cd mdk-predator
 ./scripts/build_portapack_app.sh -m ../mayhem-firmware
 
 # 3. Find built application
-# Output location: build/portapack/mdk_predator.ppma
+# Output location: build/portapack/ (install the .ppfw.tar package)
 ```
 
 ### Build Script Options
@@ -443,9 +335,9 @@ default_frequency=433920000   # 433.92 MHz
 1. Download new version
 2. Power off PortaPack
 3. Remove SD card
-4. Replace `mdk_predator.ppma` in `/APPS/`
+4. Copy the new `.ppfw.tar` package to `/FIRMWARE/`
 5. Reinsert SD card
-6. Power on and test
+6. Power on and install it with Utilities > Flash Utility
 
 ### Keeping Configuration
 
@@ -459,8 +351,12 @@ Your configuration in `/MDK-PREDATOR/config/` is preserved during updates.
 2. Remove SD card
 3. Delete from computer:
    - `/APPS/mdk_predator.ppma`
+   - The package in `/FIRMWARE/`
    - `/MDK-PREDATOR/` folder (optional, to keep logs/captures)
 4. Reinsert SD card
+
+The firmware from the package stays installed. To go back to official Mayhem,
+install an official release together with its own apps.
 
 ## Getting Help
 
@@ -485,16 +381,17 @@ Check logs for errors:
 
 ## Summary Checklist
 
-- [ ] Downloaded or built `mdk_predator.ppma`
+- [ ] Built the `.ppfw.tar` package
 - [ ] SD card formatted as FAT32
-- [ ] Created `/APPS/` folder on SD card
-- [ ] Copied `mdk_predator.ppma` to `/APPS/`
+- [ ] Created `/FIRMWARE/` folder on SD card
+- [ ] Copied the package to `/FIRMWARE/`
 - [ ] Created `/MDK-PREDATOR/config/` folder
 - [ ] Copied `mdk_predator.conf` (optional)
 - [ ] Safely ejected SD card
 - [ ] Inserted into PortaPack
 - [ ] Powered on device
-- [ ] Launched from Apps menu
+- [ ] Installed the package with Flash Utility
+- [ ] Launched from Utilities menu
 - [ ] Verified "Initialized" status
 - [ ] Tested at least one module
 
@@ -513,7 +410,8 @@ Check logs for errors:
 
 ### File Locations on SD Card
 ```
-/APPS/mdk_predator.ppma              ← Application
+/FIRMWARE/mayhem_v3.0.0-mdk.ppfw.tar ← Firmware package
+/APPS/mdk_predator.ppma              ← Application (put there by the package)
 /MDK-PREDATOR/config/mdk_predator.conf  ← Config
 /MDK-PREDATOR/logs/                  ← Logs
 /MDK-PREDATOR/captures/              ← Captured data
@@ -522,7 +420,7 @@ Check logs for errors:
 ### Launch Path
 ```
 PortaPack Main Menu
-  → Apps
+  → Utilities
     → MDK-Predator
       → [Application launches]
 ```

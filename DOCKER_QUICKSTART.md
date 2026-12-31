@@ -22,7 +22,7 @@ chmod +x docker-build.sh  # First time only
 ./docker-build.sh
 ```
 
-**Output:** `build/docker-output/mdk_predator.ppma`
+**Output:** `build/docker-output/` with the firmware package (`.ppfw.tar`), config and `README.txt`
 
 ## What You Need
 
@@ -38,7 +38,7 @@ That's it! No ARM toolchain, no CMake, no Python, no dependency headaches.
 | Standard build | `.\docker-build.ps1` or `./docker-build.sh` |
 | Fast build (Ninja) | `.\docker-build.ps1 -Ninja` or `./docker-build.sh --ninja` |
 | Clean build | `.\docker-build.ps1 -Clean` or `./docker-build.sh --clean` |
-| Update firmware | `.\docker-build.ps1 -UpdateFirmware` or `./docker-build.sh --update-firmware` |
+| Fetch the pinned Mayhem version again | `.\docker-build.ps1 -UpdateFirmware` or `./docker-build.sh --update-firmware` |
 | Debug/Shell | `.\docker-build.ps1 -Shell` or `./docker-build.sh --shell` |
 
 ## First Build
@@ -56,10 +56,12 @@ Subsequent builds are much faster (~2-5 minutes) as everything is cached.
 
 ## Installation After Build
 
-1. Copy `build/docker-output/mdk_predator.ppma` to SD card `/APPS/`
-2. Copy `build/docker-output/mdk_predator.conf` to SD card `/MDK-PREDATOR/config/`
-3. Insert SD card into PortaPack
-4. Launch from Apps menu
+1. Copy the `.ppfw.tar` package from `build/docker-output/` to `/FIRMWARE/` on the SD card
+2. Copy `mdk_predator.conf` from there to `/MDK-PREDATOR/config/`
+3. On the PortaPack, open Utilities > Flash Utility and select the package. This replaces the firmware and the apps
+4. After the restart, open Utilities > MDK-Predator
+
+Copying only `mdk_predator.ppma` is not enough: the app works only with the firmware from the same build.
 
 ## Troubleshooting
 

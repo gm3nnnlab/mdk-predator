@@ -20,8 +20,7 @@ Use this checklist to ensure successful installation and deployment of MDK-Preda
 ### Firmware Check ✓
 - [ ] PortaPack powers on successfully
 - [ ] Mayhem firmware installed
-- [ ] Firmware version 1.7.0 or later (check in Settings → About)
-- [ ] All firmware features working (tested Apps menu)
+- [ ] All firmware features working (tested menus)
 
 ### Software Check ✓
 - [ ] Git installed (for cloning repository)
@@ -31,17 +30,12 @@ Use this checklist to ensure successful installation and deployment of MDK-Preda
 
 ## Obtaining the Application
 
-### Option A: Pre-built Binary ✓
-- [ ] Downloaded `mdk_predator.ppma` from [Releases](https://github.com/limbo111111/mdk-predator/releases)
-- [ ] Downloaded `mdk_predator.conf` configuration file
-- [ ] Verified file integrity (checksums match)
-
-### Option B: Build from Source ✓
+### Build from Source ✓
 - [ ] Cloned MDK-Predator repository
 - [ ] Cloned PortaPack Mayhem firmware source
 - [ ] Updated all git submodules
 - [ ] Ran build script or manual build process
-- [ ] Located `mdk_predator.ppma` in build output
+- [ ] Located the `.ppfw.tar` package in build output
 - [ ] Verified build completed without errors
 
 ## SD Card Preparation
@@ -52,14 +46,14 @@ Use this checklist to ensure successful installation and deployment of MDK-Preda
 - [ ] SD card has at least 1GB free space
 
 ### Create Directory Structure ✓
-- [ ] Created `/APPS/` directory
+- [ ] Created `/FIRMWARE/` directory
 - [ ] Created `/MDK-PREDATOR/` directory
 - [ ] Created `/MDK-PREDATOR/config/` directory
 - [ ] Created `/MDK-PREDATOR/logs/` directory
 - [ ] Created `/MDK-PREDATOR/captures/` directory (optional)
 
 ### Copy Files ✓
-- [ ] Copied `mdk_predator.ppma` to `/APPS/`
+- [ ] Copied the `.ppfw.tar` package to `/FIRMWARE/`
 - [ ] Copied `mdk_predator.conf` to `/MDK-PREDATOR/config/`
 - [ ] Verified files copied correctly (check file sizes)
 
@@ -71,9 +65,11 @@ Use this checklist to ensure successful installation and deployment of MDK-Preda
 - [ ] Inserted SD card into PortaPack
 - [ ] Powered on PortaPack
 - [ ] PortaPack recognized SD card (no error messages)
+- [ ] Installed the package with Utilities > Flash Utility
+- [ ] Device restarted, title bar version starts with `v3.0.0-md`
 
 ### Launch Application ✓
-- [ ] Navigated to Apps menu on PortaPack
+- [ ] Navigated to Utilities menu on PortaPack
 - [ ] Found "MDK-Predator" in app list
 - [ ] Selected MDK-Predator
 - [ ] Application launched successfully
@@ -198,7 +194,7 @@ If something doesn't work, check:
 - [ ] SD card properly inserted
 - [ ] File in correct location (`/APPS/`)
 - [ ] SD card formatted as FAT32
-- [ ] Firmware version 1.7.0+
+- [ ] Title bar version starts with `v3.0.0-md`
 - [ ] Try different SD card
 
 ### "Init Failed" Error ✓
@@ -261,7 +257,7 @@ If something doesn't work, check:
 ## Quick Reference
 
 ### File Locations
-- Application: `/APPS/mdk_predator.ppma`
+- Application: `/APPS/mdk_predator.ppma` (put there by the package)
 - Config: `/MDK-PREDATOR/config/mdk_predator.conf`
 - Logs: `/MDK-PREDATOR/logs/`
 - Captures: `/MDK-PREDATOR/captures/`

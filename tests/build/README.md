@@ -17,7 +17,7 @@ fatal error: libopencm3/lpc43xx/m0/nvic.h: No such file or directory
 1. All build scripts have a function to build libopencm3
 2. All build scripts call the build function before building the application
 3. Build functions verify that nvic.h is generated
-4. Build functions target the correct platform (lpc43xx)
+4. Build functions use targets that exist in libopencm3 (`lpc43xx/m0 lpc43xx/m4`)
 
 **How to run**:
 ```bash
@@ -29,6 +29,21 @@ fatal error: libopencm3/lpc43xx/m0/nvic.h: No such file or directory
 - `scripts/build_portapack_app.sh` (Linux/macOS builds)
 - `scripts/build_portapack_app_wsl.sh` (WSL builds)
 - `scripts/build_portapack_app.ps1` (Windows PowerShell builds)
+
+### test_mayhem_common.sh
+
+Tests `scripts/mayhem_common.sh`, which the Docker, Linux/macOS and WSL builds share. Uses small local git repositories and stand-in build tools, so it needs no network, ARM compiler or Docker.
+
+**What it tests**:
+1. A new or existing Mayhem clone ends up at the version in `mayhem-version.txt`, and local changes are not overwritten
+2. The build label keeps apps from other builds hidden
+3. Only a package with the firmware and this build of the app is handed out
+4. A failed build reports failure and leaves no old package behind
+
+**How to run**:
+```bash
+./tests/build/test_mayhem_common.sh
+```
 
 ## Adding New Build Tests
 

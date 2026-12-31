@@ -18,6 +18,14 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RootDir = Split-Path -Parent $ScriptDir
 $DefaultMayhemClonePath = Join-Path $RootDir "build\mayhem-firmware"
 
+# Shared with the shell scripts: one place says which Mayhem version to build
+$MayhemRepo = "https://github.com/portapack-mayhem/mayhem-firmware.git"
+$MayhemVersion = $env:MAYHEM_VERSION
+if (-not $MayhemVersion) {
+    $MayhemVersion = (Get-Content (Join-Path $RootDir "mayhem-version.txt") -Raw).Trim()
+}
+$ExpectedGcc = "9.2.1"
+
 # Default output directory
 if (-not $OutputDir) {
     $OutputDir = Join-Path $RootDir "build\portapack"
@@ -54,7 +62,8 @@ OPTIONS:
                            Default: build\portapack
     -Clean                 Clean before building
     -InstallDeps           Install required dependencies (ARM toolchain, CMake, Python)
-    -DownloadFirmware      Download Mayhem firmware if not present
+    -DownloadFirmware      Get Mayhem firmware at the version in mayhem-version.txt
+                           (set MAYHEM_VERSION for another tag or branch)
     -Help                  Show this help message
 
 EXAMPLES:
@@ -75,7 +84,7 @@ EXAMPLES:
 
 REQUIREMENTS:
     - PortaPack Mayhem firmware source (can be auto-downloaded with -DownloadFirmware)
-    - ARM toolchain (arm-none-eabi-gcc) (can be auto-installed with -InstallDeps)
+    - ARM toolchain (arm-none-eabi-gcc 9.2.1; -InstallDeps may install a newer one)
     - CMake 3.16+ (can be auto-installed with -InstallDeps)
     - Python 3.7+ (can be auto-installed with -InstallDeps)
     - GNU Make (can be auto-installed with -InstallDeps)
@@ -83,7 +92,7 @@ REQUIREMENTS:
 NOTES:
     - Ensure all dependencies are in your PATH
     - Build process integrates MDK-Predator with Mayhem firmware
-    - Output will be a .ppma file for PortaPack
+    - Output is a firmware package (.ppfw.tar) with MDK-Predator and all matching apps
     - Use -InstallDeps to install via Chocolatey (requires admin rights)
 
 ALTERNATIVE: WSL (Windows Subsystem for Linux)
@@ -237,63 +246,123 @@ function Download-MayhemFirmware {
         Write-Info "Using default firmware location: $MayhemPath"
     }
 
-    # Check if directory already exists
-    if (Test-Path $MayhemPath) {
-        Write-Warning-Custom "Directory already exists: $MayhemPath"
+    $gitDir = Join-Path $MayhemPath ".git"
 
-        # Check if it's a git repo
-        $gitDir = Join-Path $MayhemPath ".git"
-        if (Test-Path $gitDir) {
-            Write-Info "Updating existing Mayhem firmware..."
-            Push-Location $MayhemPath
-
-            try {
-                git pull
-                git submodule update --init --recursive
-                Write-Info "Firmware updated successfully"
-            } catch {
-                Write-Error-Custom "Failed to update firmware: $_"
-                exit 1
-            } finally {
-                Pop-Location
-            }
-
-            return
-        } else {
+    if (-not (Test-Path $gitDir)) {
+        if ((Test-Path $MayhemPath) -and (Get-ChildItem $MayhemPath -Force | Select-Object -First 1)) {
             Write-Error-Custom "Directory exists but is not a git repository"
             Write-Error-Custom "Please remove or specify a different path with -MayhemPath"
             exit 1
         }
+
+        Write-Info "Cloning Mayhem $MayhemVersion from GitHub (this may take several minutes)..."
+        Invoke-Git clone --depth 1 --branch $MayhemVersion $MayhemRepo $MayhemPath
+        Invoke-Git -C $MayhemPath submodule update --init --recursive
+    } else {
+        Set-MayhemVersion
     }
 
-    # Clone the firmware
-    Write-Info "Cloning Mayhem firmware from GitHub..."
-    Write-Info "This may take several minutes..."
     Write-Host ""
+    Write-Info "Mayhem $MayhemVersion ready at: $MayhemPath"
+    Write-Host ""
+}
 
-    try {
-        git clone --depth 1 https://github.com/portapack-mayhem/mayhem-firmware.git $MayhemPath
-    } catch {
-        Write-Error-Custom "Failed to clone firmware: $_"
+# git reports failure only through its exit code, which try/catch does not see
+function Invoke-Git {
+    & git @args
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error-Custom "git $args failed"
         exit 1
     }
+}
 
-    # Initialize submodules
-    Write-Info "Initializing submodules..."
-    Push-Location $MayhemPath
+function Get-MayhemCommit {
+    param([string]$Ref)
+    $commit = & git -C $MayhemPath rev-parse -q --verify "$Ref^{commit}"
+    if ($LASTEXITCODE -ne 0) { return "" }
+    return $commit
+}
 
-    try {
-        git submodule update --init --recursive
-    } catch {
-        Write-Error-Custom "Failed to initialize submodules: $_"
-        exit 1
-    } finally {
-        Pop-Location
+# Move an existing clone to the pinned version
+function Set-MayhemVersion {
+    $target = Get-MayhemCommit "refs/tags/$MayhemVersion"
+    if (-not $target) {
+        Write-Info "Fetching Mayhem $MayhemVersion..."
+        $depth = @()
+        if ((& git -C $MayhemPath rev-parse --is-shallow-repository) -eq "true") {
+            $depth = @("--depth", "1")
+        }
+        $isTag = & git ls-remote --tags $MayhemRepo "refs/tags/$MayhemVersion"
+        if ($isTag) {
+            Invoke-Git -C $MayhemPath fetch @depth $MayhemRepo "+refs/tags/${MayhemVersion}:refs/tags/$MayhemVersion"
+            $target = Get-MayhemCommit "refs/tags/$MayhemVersion"
+        } else {
+            Invoke-Git -C $MayhemPath fetch @depth $MayhemRepo $MayhemVersion
+            $target = Get-MayhemCommit "FETCH_HEAD"
+        }
     }
 
-    Write-Host ""
-    Write-Info "Mayhem firmware downloaded successfully to: $MayhemPath"
-    Write-Host ""
+    if ((Get-MayhemCommit "HEAD") -eq $target) {
+        Write-Info "Mayhem $MayhemVersion already checked out"
+        return
+    }
+
+    Write-Info "Switching the existing Mayhem clone to $MayhemVersion..."
+    # Our own registration in this tracked file would block the checkout. It is
+    # added again during integration.
+    $cmakeFile = "firmware/application/external/external.cmake"
+    & git -C $MayhemPath diff --quiet -- $cmakeFile
+    if ($LASTEXITCODE -ne 0) {
+        $cmakePath = Join-Path $MayhemPath $cmakeFile
+        Copy-Item $cmakePath "$cmakePath.previous" -Force
+        Write-Warning-Custom "Resetting $cmakeFile (your copy: external.cmake.previous)"
+        Invoke-Git -C $MayhemPath checkout -q -- $cmakeFile
+    }
+    Invoke-Git -C $MayhemPath checkout -q --detach $target
+    Invoke-Git -C $MayhemPath submodule update --init --recursive
+
+    # Objects from another Mayhem version must not end up in this build
+    $oldBuild = Join-Path $MayhemPath "build"
+    if (Test-Path $oldBuild) {
+        Remove-Item $oldBuild -Recurse -Force
+    }
+}
+
+# The device lists an app only if its version label equals the firmware's. The
+# "-mdk" suffix keeps official apps off this firmware and this app off official
+# firmware: their addresses can differ even when both are built from one tag.
+function Get-BuildLabel {
+    if (-not (Test-Path (Join-Path $MayhemPath ".git"))) { return "custom-mdk" }
+    $head = Get-MayhemCommit "HEAD"
+    if ($head -and $head -eq (Get-MayhemCommit "refs/tags/$MayhemVersion")) {
+        return "$MayhemVersion-mdk"
+    }
+    if ($head) { return "$($head.Substring(0, 7))-mdk" }
+    return "custom-mdk"
+}
+
+function Test-Compiler {
+    $found = & arm-none-eabi-gcc -dumpfullversion
+    if ($found -ne $ExpectedGcc) {
+        Write-Warning-Custom "Mayhem expects arm-none-eabi-gcc $ExpectedGcc, found $found."
+        Write-Warning-Custom "Newer versions can fail to build the full firmware."
+        Write-Warning-Custom "docker-build.ps1 comes with the right one."
+    }
+}
+
+function Get-InstallSteps {
+    param([string]$Label)
+    return @"
+Installation:
+  1. Copy mayhem_$Label.ppfw.tar to /FIRMWARE/ on the SD card (FAT32)
+  2. Copy mdk_predator.conf to /MDK-PREDATOR/config/ on the SD card
+  3. On the PortaPack, open Utilities > Flash Utility and select the .ppfw.tar file.
+     This replaces the firmware and the apps in /APPS/ with the ones from this build.
+  4. After the restart, open Utilities > MDK-Predator
+
+Do not copy only mdk_predator.ppma. The app works only with the firmware from
+the same build, and stays hidden in the menu on any other firmware.
+"@
 }
 
 function Test-AllDependencies {
@@ -570,7 +639,7 @@ function Build-Libopencm3 {
         Write-Info "Building libopencm3 for LPC43xx (this may take a few minutes)..."
 
         # Build libopencm3
-        make TARGETS=lpc43xx 2>&1 | Out-Null
+        make "TARGETS=lpc43xx/m0 lpc43xx/m4" 2>&1 | Out-Null
 
         if ($LASTEXITCODE -ne 0) {
             Write-Error-Custom "libopencm3 build failed"
@@ -863,6 +932,18 @@ function Invoke-Build {
     Push-Location $buildDir
 
     try {
+        # A failed build must not leave an older package behind to be picked up
+        $package = Join-Path $buildDir "firmware/portapack-mayhem_OCI.ppfw.tar"
+        if (Test-Path $package) {
+            Remove-Item $package -Force
+        }
+
+        $env:VERSION_STRING = Get-BuildLabel
+        if ($env:VERSION_STRING -ne "$MayhemVersion-mdk") {
+            Write-Warning-Custom "$MayhemPath is not at Mayhem $MayhemVersion; building the version found there."
+        }
+        Test-Compiler
+
         # Configure with CMake
         Write-Info "Running CMake configuration..."
 
@@ -912,18 +993,18 @@ function Invoke-Build {
 
         Write-Host ""
 
-        # Build application (which includes external apps)
-        Write-Info "Building application and external apps..."
+        # Build the firmware and every app as one package
+        Write-Info "Building firmware and apps as $($env:VERSION_STRING)..."
 
         # Try using cmake --build first (more portable on Windows)
         Write-Info "Attempting to build with CMake..."
-        & cmake --build . --target application
+        & cmake --build . --target ppfw --parallel
 
         if ($LASTEXITCODE -ne 0) {
             Write-Warning-Custom "CMake build failed, trying make..."
 
             # Fallback to make if cmake --build fails
-            & make application
+            & make ppfw
 
             if ($LASTEXITCODE -ne 0) {
                 Write-Error-Custom "Build failed with both cmake and make"
@@ -988,50 +1069,44 @@ function Copy-Output {
         exit 1
     }
 
+    $package = Join-Path $MayhemPath "build/firmware/portapack-mayhem_OCI.ppfw.tar"
+    if (-not (Test-Path $package)) {
+        Write-Error-Custom "Firmware package not found: $package"
+        exit 1
+    }
+    $contents = & tar -tf $package
+    if (-not ($contents -match '^FIRMWARE/.*\.bin$') -or ($contents -notcontains "APPS/mdk_predator.ppma")) {
+        Write-Error-Custom "The package does not hold both the firmware and mdk_predator.ppma: $package"
+        exit 1
+    }
+
     # Create output directory
     if (-not (Test-Path $OutputDir)) {
         New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
     }
 
-    # Copy application
+    $label = Get-BuildLabel
+    Remove-Item (Join-Path $OutputDir "mayhem_*-mdk.ppfw.tar") -Force -ErrorAction SilentlyContinue
+    Copy-Item -Path $package -Destination (Join-Path $OutputDir "mayhem_$label.ppfw.tar") -Force
     Copy-Item -Path $appFile -Destination $OutputDir -Force
+    Copy-Item -Path (Join-Path $RootDir "mdk_predator.conf") -Destination $OutputDir -Force
 
-    # Copy configuration
-    $configFile = Join-Path $RootDir "mdk_predator.conf"
-    if (Test-Path $configFile) {
-        Copy-Item -Path $configFile -Destination $OutputDir -Force
-    }
-
-    # Create README
     $readmeContent = @"
-MDK-Predator PortaPack Application
-===================================
+MDK-Predator for PortaPack Mayhem ($label)
+
+For HackRF One with PortaPack (H1, H2, H4M). Not for HackRF Pro or PortaRF.
 
 Files:
-  - mdk_predator.ppma       Application binary
-  - mdk_predator.conf       Configuration file
+  - mayhem_$label.ppfw.tar   Firmware with all matching apps, MDK-Predator included
+  - mdk_predator.conf   Configuration file
+  - mdk_predator.ppma   The app alone (already inside the package)
 
-Installation:
-  1. Format SD card as FAT32
-  2. Create directory structure:
-     /APPS/
-     /MDK-PREDATOR/config/
-  3. Copy mdk_predator.ppma to /APPS/
-  4. Copy mdk_predator.conf to /MDK-PREDATOR/config/
-  5. Insert SD card and launch from Apps menu
-
-See DEPLOYMENT.md for detailed instructions.
+$(Get-InstallSteps $label)
 "@
-
-    $readmePath = Join-Path $OutputDir "README.txt"
-    Set-Content -Path $readmePath -Value $readmeContent -Force
+    Set-Content -Path (Join-Path $OutputDir "README.txt") -Value $readmeContent -Force
 
     Write-Host ""
-    Write-Info "Application copied to: $OutputDir"
-    Write-Info "  - mdk_predator.ppma"
-    Write-Info "  - mdk_predator.conf"
-    Write-Info "  - README.txt"
-    Write-Host ""
+    Write-Info "Output copied to: $OutputDir"
 }
 
 function Show-BuildInfo {
@@ -1093,13 +1168,7 @@ function Main {
     Write-Host "Build Successful!" -ForegroundColor Green
     Write-Host "========================================" -ForegroundColor Green
     Write-Host ""
-    Write-Host "Application built: $(Join-Path $OutputDir "mdk_predator.ppma")"
-    Write-Host ""
-    Write-Host "Next steps:"
-    Write-Host "  1. Copy mdk_predator.ppma to SD card /APPS/ directory"
-    Write-Host "  2. Copy mdk_predator.conf to SD card /MDK-PREDATOR/config/"
-    Write-Host "  3. Insert SD card into PortaPack"
-    Write-Host "  4. Launch from Apps menu"
+    Write-Host (Get-InstallSteps (Get-BuildLabel))
     Write-Host ""
     Write-Host "See docs/DEPLOYMENT.md for detailed installation instructions."
     Write-Host ""
@@ -1107,3 +1176,4 @@ function Main {
 
 # Run main function
 Main
+exit 0
