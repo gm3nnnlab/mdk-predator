@@ -14,10 +14,13 @@ tests/
 │   ├── test_key_fob_analyzer.c
 │   └── test_rolling_code_tester.c
 ├── wireless/       # Wireless security module tests
+│   ├── test_wifi_analyzer.c
+│   ├── test_bluetooth_analyzer.c
 │   └── test_subghz_analyzer.c
 ├── crypto/         # Cryptographic analysis tests
 │   └── test_crypto_analyzer.c
 ├── integration/    # Integration tests
+│   ├── test_input_validation.c
 │   ├── test_mdk_integration.c
 │   └── test_ui_layout.c
 └── build/          # Build system tests
@@ -70,7 +73,7 @@ make test-clean
 
 ## Test Coverage
 
-### Automotive Module Tests (35 assertions)
+### Automotive Module Tests (34 assertions)
 - **test_key_fob_analyzer.c**: Tests for key fob signal analysis
   - Configuration initialization
   - Signal capture and analysis
@@ -83,7 +86,9 @@ make test-clean
   - Replay vulnerability testing
   - Configuration management
 
-### Wireless Module Tests (16 assertions)
+### Wireless Module Tests (80 assertions)
+- **test_wifi_analyzer.c**: Tests for WiFi network analysis
+- **test_bluetooth_analyzer.c**: Tests for Bluetooth device analysis
 - **test_subghz_analyzer.c**: Tests for SubGHz RF analysis
   - Spectrum scanning
   - Signal capture and analysis
@@ -98,20 +103,21 @@ make test-clean
   - Rolling code cryptography
   - Entropy analysis
 
-### Integration Tests (24 assertions)
+### Integration Tests (171 assertions)
+- **test_input_validation.c**: Tests for the input validation helpers
 - **test_mdk_integration.c**: Tests for system integration
-- **test_ui_layout.c**: Checks that PortaPack app widgets are on screen and do not overlap
   - Module initialization and coordination
   - Status management
   - Module switching
   - System diagnostics
   - Version information
+- **test_ui_layout.c**: Checks that PortaPack app widgets are on screen and do not overlap, and that headings and notices keep their colors
 
 ## Test Results
 
 All tests are currently passing:
-- **Total test suites**: 5
-- **Total assertions**: 95
+- **Total test suites**: 9
+- **Total assertions**: 305
 - **Pass rate**: 100%
 
 ## Test Guidelines

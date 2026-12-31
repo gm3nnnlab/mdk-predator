@@ -40,7 +40,7 @@ private:
     NavigationView& nav_;
 
     Labels labels {
-        { { 2 * 8, 0 * 16 }, "MDK-Predator Security Suite", Color::light_grey() },
+        { { 2 * 8, 0 * 16 }, "MDK-Predator Security Suite", HEADER_COLOR },
         { { 2 * 8, 1 * 16 }, "Mayhem-MDK Module", Color::light_grey() }
     };
 
@@ -108,7 +108,7 @@ private:
     uint32_t signal_count = 0;
 
     Labels labels {
-        { { 2 * 8, 0 * 16 }, "Automotive Security", Color::light_grey() }
+        { { 2 * 8, 0 * 16 }, "Automotive Security", HEADER_COLOR }
     };
 
     Button button_key_fob {
@@ -163,7 +163,7 @@ private:
     uint32_t networks_found = 0;
 
     Labels labels {
-        { { 2 * 8, 0 * 16 }, "WiFi Analysis", Color::light_grey() }
+        { { 2 * 8, 0 * 16 }, "WiFi Analysis", HEADER_COLOR }
     };
 
     Button button_scan {
@@ -217,7 +217,7 @@ private:
     uint32_t devices_found = 0;
 
     Labels labels {
-        { { 2 * 8, 0 * 16 }, "Bluetooth Analysis", Color::light_grey() }
+        { { 2 * 8, 0 * 16 }, "Bluetooth Analysis", HEADER_COLOR }
     };
 
     Button button_scan {
@@ -272,7 +272,7 @@ private:
     uint32_t signals_captured = 0;
 
     Labels labels {
-        { { 2 * 8, 0 * 16 }, "SubGHz RF Analysis", Color::light_grey() }
+        { { 2 * 8, 0 * 16 }, "SubGHz RF Analysis", HEADER_COLOR }
     };
 
     Button button_spectrum {
@@ -331,7 +331,7 @@ private:
     bool has_data = false;
 
     Labels labels {
-        { { 2 * 8, 0 * 16 }, "Crypto Analysis", Color::light_grey() }
+        { { 2 * 8, 0 * 16 }, "Crypto Analysis", HEADER_COLOR }
     };
 
     Button button_identify {

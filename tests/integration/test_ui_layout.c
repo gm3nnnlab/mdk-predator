@@ -3,7 +3,8 @@
  *
  * The PortaPack app needs the Mayhem firmware headers to compile, so these
  * tests read widget rectangles from app/mdk_predator_app.hpp as text and check
- * that each one is visible and that none cover each other.
+ * that each one is visible and that none cover each other. The color checks
+ * read the source as text for the same reason.
  */
 
 #include <stdbool.h>
@@ -12,6 +13,7 @@
 #include <string.h>
 
 #define HEADER_PATH "app/mdk_predator_app.hpp"
+#define SOURCE_PATH "app/mdk_predator_app.cpp"
 
 /* Mayhem draws a 16px status bar above the view on the 240x320 display */
 #define VIEW_WIDTH 240
@@ -28,6 +30,7 @@ typedef struct {
     char name[NAME_SIZE];
     int x, y, w, h;
     bool is_console;
+    bool uses_header_color;
 } widget_t;
 
 typedef struct {
@@ -112,6 +115,7 @@ static void parse_label(const char* line) {
     widget->y = pos[1];
     widget->w = (int)(close - open - 1) * CHAR_WIDTH;
     widget->h = LINE_HEIGHT;
+    widget->uses_header_color = strstr(close, ", HEADER_COLOR }") != NULL;
 }
 
 static void parse_widget(const char* type, const char* name, const char* rect_line) {
@@ -220,6 +224,73 @@ static void test_console_holds_whole_lines(void) {
     }
 }
 
+static void test_headings_use_header_color(void) {
+    char message[LINE_SIZE];
+    for (size_t v = 0; v < view_count; v++) {
+        const widget_t* heading = &views[v].widgets[0];
+        snprintf(message, sizeof(message), "%.63s heading uses HEADER_COLOR", views[v].name);
+        TEST_ASSERT(strcmp(heading->name, "label") == 0 && heading->y == 0 &&
+                    heading->uses_header_color, message);
+    }
+}
+
+static void test_notices_use_accent_color(void) {
+    char line[LINE_SIZE];
+    char previous[LINE_SIZE] = "";
+    char message[LINE_SIZE];
+    char scope[NAME_SIZE];
+    char method[NAME_SIZE];
+    int demo_notices[EXPECTED_VIEWS] = {0};
+    int failed_starts[EXPECTED_VIEWS] = {0};
+    size_t current = EXPECTED_VIEWS; /* no constructor open */
+    bool in_style = false;
+    bool style_is_accent = false;
+    int line_number = 0;
+
+    FILE* file = fopen(SOURCE_PATH, "r");
+    TEST_ASSERT(file != NULL, "app source can be read");
+    if (!file) return;
+
+    while (fgets(line, sizeof(line), file)) {
+        line_number++;
+        if (strstr(line, "Style s_notice_style{")) in_style = true;
+        if (in_style && strstr(line, ".foreground = ACCENT_COLOR")) style_is_accent = true;
+        if (strstr(line, "};")) in_style = false;
+
+        if (sscanf(line, "%63[A-Za-z]::%63[A-Za-z](NavigationView", scope, method) == 2 &&
+            strcmp(scope, method) == 0) {
+            for (size_t v = 0; v < view_count; v++) {
+                if (strcmp(views[v].name, scope) == 0) current = v;
+            }
+        } else if (line[0] == '}') {
+            current = EXPECTED_VIEWS;
+        }
+
+        bool is_demo = strstr(line, "text_status.set(DEMO_STATUS)") != NULL;
+        bool is_failure = strstr(line, "text_status.set(\"Status: Init failed\")") != NULL;
+        if (is_demo || is_failure) {
+            if (current < EXPECTED_VIEWS) {
+                demo_notices[current] += is_demo;
+                failed_starts[current] += is_failure;
+            }
+            snprintf(message, sizeof(message), "%s on line %d uses the notice style",
+                     is_demo ? "DEMO notice" : "failed start", line_number);
+            TEST_ASSERT(strstr(previous, "text_status.set_style(&s_notice_style)") != NULL, message);
+        }
+        snprintf(previous, sizeof(previous), "%s", line);
+    }
+    fclose(file);
+
+    TEST_ASSERT(style_is_accent, "notice style is ACCENT_COLOR");
+    for (size_t v = 0; v < view_count; v++) {
+        bool is_menu = strcmp(views[v].name, "MDKPredatorView") == 0;
+        snprintf(message, sizeof(message), "%.63s shows only its own notice (%s)",
+                 views[v].name, is_menu ? "failed start" : "DEMO");
+        TEST_ASSERT(demo_notices[v] == (is_menu ? 0 : 1) &&
+                    failed_starts[v] == (is_menu ? 1 : 0), message);
+    }
+}
+
 int main(void) {
     printf("=== UI Layout Tests ===\n");
 
@@ -232,6 +303,8 @@ int main(void) {
     RUN_TEST(test_widgets_are_on_screen);
     RUN_TEST(test_widgets_do_not_overlap);
     RUN_TEST(test_console_holds_whole_lines);
+    RUN_TEST(test_headings_use_header_color);
+    RUN_TEST(test_notices_use_accent_color);
 
     printf("\nPassed: %d, Failed: %d\n", tests_passed, tests_failed);
     return tests_failed > 0 ? 1 : 0;
