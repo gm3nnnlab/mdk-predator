@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - DEMO notice on every module screen and after every sample result: the app prints built-in samples and does not read the radio yet
 - UI layout tests that check every widget is on screen and none overlap
 
+### Changed
+- PortaPack app colors: the DEMO notice and a failed start now show in orange (`ACCENT_COLOR`), and the heading of each screen is white (`HEADER_COLOR`) instead of light grey
+
 ## [1.0.0] - 2025-10-22
 
 ### Added
