@@ -8,7 +8,7 @@ This directory contains the PortaPack Mayhem application wrapper for MDK-Predato
 - **mdk_predator_app.cpp** - Main application implementation
 - **mdk_predator_app.hpp** - Application header with UI definitions
 - **mdk_predator_core.cpp / .hpp** - Compiles the C library inside the app's namespace, so that Mayhem links it into the `.ppma`
-- **UI_THEME.hpp** - App colors
+- **UI_THEME.hpp** - App colors. Orange (`ACCENT_COLOR`) is only for status lines to read before trusting the screen
 - **manifest.json** - Application metadata for PortaPack
 - **app_build.mk** - Build configuration for PortaPack integration (legacy)
 - **README.md** - This file
@@ -95,7 +95,7 @@ The build process will generate:
 
 The application provides a complete UI for all MDK-Predator modules.
 
-**Demo data:** the modules print built-in sample results and do not read the radio yet. Every module screen shows "DEMO: sample results only", and each result ends with "DEMO: sample data, not real".
+**Demo data:** the modules print built-in sample results and do not read the radio yet. Every module screen shows "DEMO: sample results only" in orange, and each result ends with "DEMO: sample data, not real".
 
 ### Main Menu
 - Automotive Security
