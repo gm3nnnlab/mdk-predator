@@ -93,7 +93,7 @@ make test
 | MDK Integration | test_mdk_integration.c | 24 | ✅ Pass |
 | UI Layout | test_ui_layout.c | 86 | ✅ Pass |
 
-**Total: 8 test suites, 210 assertions, 100% pass rate**
+**Total: 8 test suites, 226 assertions, 100% pass rate**
 
 ### What's Tested
 
