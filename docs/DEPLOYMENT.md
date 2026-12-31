@@ -55,7 +55,7 @@ This guide provides complete instructions for deploying MDK-Predator to your Hac
 
 ### Mayhem Firmware
 
-MDK-Predator requires PortaPack Mayhem firmware version **1.7.0 or later**.
+The `.ppma` has to be built for the exact Mayhem release on the device (checked with **v3.0.0**).
 
 #### Checking Your Firmware Version
 
@@ -89,68 +89,22 @@ If a pre-built `.ppma` file is provided with the release:
 
 ### Method 2: Build from Source
 
-#### Prerequisites
-
-1. **PortaPack Mayhem Firmware Source**
-   ```bash
-   git clone https://github.com/portapack-mayhem/mayhem-firmware.git
-   cd mayhem-firmware
-   git submodule update --init --recursive
-   ```
-
-2. **ARM Toolchain**
-   - Ubuntu/Debian:
-     ```bash
-     sudo apt-get install gcc-arm-none-eabi
-     ```
-   - macOS:
-     ```bash
-     brew install gcc-arm-embedded
-     ```
-   - Windows: Download from [ARM Developer](https://developer.arm.com/tools-and-software/open-source-software/developer-tools/gnu-toolchain/gnu-rm)
-
-3. **Build Tools**
-   - CMake 3.16 or later
-   - Make or Ninja
-   - Python 3.7+
-
 #### Build Steps
 
 1. **Clone MDK-Predator**
    ```bash
-   git clone https://github.com/limbo111111/mdk-predator.git
+   git clone https://github.com/gm3nnnlab/mdk-predator.git
    cd mdk-predator
    ```
 
-2. **Integrate with Mayhem Firmware**
+2. **Build for the release on your device** (Linux; for Windows use Docker or WSL)
    ```bash
-   # Create external app directory
-   mkdir -p /path/to/mayhem-firmware/firmware/application/external/mdk_predator
-
-   # Copy application files
-   cp -r app/* /path/to/mayhem-firmware/firmware/application/external/mdk_predator/
-
-   # Copy source and headers
-   cp -r src /path/to/mayhem-firmware/firmware/application/external/mdk_predator/
-   cp -r include /path/to/mayhem-firmware/firmware/application/external/mdk_predator/
-
-   # Copy configuration
-   cp mdk_predator.conf /path/to/mayhem-firmware/firmware/application/external/mdk_predator/
+   ./scripts/build_portapack_app.sh --install-deps --release v3.0.0
    ```
 
-3. **Build Mayhem Firmware with MDK-Predator**
-   ```bash
-   cd /path/to/mayhem-firmware
-   mkdir build
-   cd build
-   cmake ..
-   # Build application (which includes external apps)
-   make application
-   ```
+3. **Locate the built application**: `build/portapack/mdk_predator.ppma`
 
-4. **Locate Built Application**
-   The build process creates:
-   - `firmware/application/external/mdk_predator.ppma`
+See [app/README.md](../app/README.md) for what the script does and why the release has to match.
 
 ## Deployment Methods
 
@@ -347,7 +301,7 @@ All checks should show **OK** status.
 2. Check that `mdk_predator.ppma` is in `/APPS/` directory
 3. Verify SD card is formatted as FAT32
 4. Try different SD card (some cards have compatibility issues)
-5. Check firmware version (need 1.7.0+)
+5. Check firmware version (it must be the release the `.ppma` was built for)
 
 ### "Init Failed" Error
 

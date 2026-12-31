@@ -20,6 +20,7 @@ if /i "%~1"=="-c" set CLEAN_BUILD=1& shift & goto parse_args
 if /i "%~1"=="--clean" set CLEAN_BUILD=1& shift & goto parse_args
 if /i "%~1"=="-u" set UPDATE_FIRMWARE=1& shift & goto parse_args
 if /i "%~1"=="--update-firmware" set UPDATE_FIRMWARE=1& shift & goto parse_args
+if /i "%~1"=="--release" set MAYHEM_RELEASE=%~2& shift & shift & goto parse_args
 if /i "%~1"=="-n" set USE_NINJA=1& shift & goto parse_args
 if /i "%~1"=="--ninja" set USE_NINJA=1& shift & goto parse_args
 if /i "%~1"=="-s" set OPEN_SHELL=1& shift & goto parse_args
@@ -38,7 +39,8 @@ echo Build MDK-Predator using Docker (no local dependencies required!)
 echo.
 echo OPTIONS:
 echo     -c, --clean             Clean build (remove previous build artifacts)
-echo     -u, --update-firmware   Update mayhem firmware from git (includes submodules)
+echo     -u, --update-firmware   Get the latest stable Mayhem release
+echo         --release TAG       Mayhem release that is on the device, for example v3.0.0
 echo     -n, --ninja             Use Ninja build system (faster than Make)
 echo     -s, --shell             Open interactive shell in container for debugging
 echo     -r, --rebuild           Rebuild Docker image (use after pulling updates)

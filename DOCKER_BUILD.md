@@ -90,7 +90,8 @@ All build scripts support the same options:
 | Option | Description |
 |--------|-------------|
 | `-c, --clean` / `-Clean` | Clean build (removes previous build artifacts) |
-| `-u, --update-firmware` / `-UpdateFirmware` | Update mayhem firmware from GitHub |
+| `-u, --update-firmware` / `-UpdateFirmware` | Get the latest stable Mayhem release |
+| `--release TAG` / `-Release` | Mayhem release that is on the device, for example `v3.0.0` |
 | `-n, --ninja` / `-Ninja` | Use Ninja build system (faster than Make) |
 | `-s, --shell` / `-Shell` | Open interactive shell in container |
 | `-r, --rebuild` / `-Rebuild` | Rebuild Docker image from scratch |
@@ -174,8 +175,8 @@ You can customize the build by setting environment variables:
 # Clean build before building
 export CLEAN_BUILD=1
 
-# Update mayhem firmware from git
-export UPDATE_FIRMWARE=1
+# Mayhem release that is on the device
+export MAYHEM_RELEASE=v3.0.0
 
 # Then run docker-compose
 docker-compose run --rm mdk-predator-build
@@ -184,7 +185,7 @@ docker-compose run --rm mdk-predator-build
 Or on Windows (PowerShell):
 ```powershell
 $env:CLEAN_BUILD = "1"
-$env:UPDATE_FIRMWARE = "1"
+$env:MAYHEM_RELEASE = "v3.0.0"
 docker-compose run --rm mdk-predator-build
 ```
 

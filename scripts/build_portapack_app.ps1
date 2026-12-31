@@ -9,6 +9,8 @@ param(
     [switch]$Clean,
     [switch]$InstallDeps,
     [switch]$DownloadFirmware,
+    [string]$Release = "",
+    [string]$FirmwareVersion = "",
     [switch]$Help
 )
 
@@ -17,6 +19,10 @@ $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RootDir = Split-Path -Parent $ScriptDir
 $DefaultMayhemClonePath = Join-Path $RootDir "build\mayhem-firmware"
+
+# Compiler that Mayhem releases are built with, once -InstallDeps got it
+$ToolchainBin = Join-Path $RootDir "build\toolchain\gcc-arm-none-eabi-9-2019-q4-major\bin"
+$env:Path = $ToolchainBin + [IO.Path]::PathSeparator + $env:Path
 
 # Default output directory
 if (-not $OutputDir) {
@@ -54,7 +60,9 @@ OPTIONS:
                            Default: build\portapack
     -Clean                 Clean before building
     -InstallDeps           Install required dependencies (ARM toolchain, CMake, Python)
-    -DownloadFirmware      Download Mayhem firmware if not present
+    -DownloadFirmware      Download the Mayhem firmware source
+    -Release <tag>         Mayhem release to download (default: latest stable)
+    -FirmwareVersion <v>   Version shown on the device, if the source is not at a release
     -Help                  Show this help message
 
 EXAMPLES:
@@ -75,7 +83,7 @@ EXAMPLES:
 
 REQUIREMENTS:
     - PortaPack Mayhem firmware source (can be auto-downloaded with -DownloadFirmware)
-    - ARM toolchain (arm-none-eabi-gcc) (can be auto-installed with -InstallDeps)
+    - ARM GCC 9.2.1, the compiler of the Mayhem releases (can be auto-installed with -InstallDeps)
     - CMake 3.16+ (can be auto-installed with -InstallDeps)
     - Python 3.7+ (can be auto-installed with -InstallDeps)
     - GNU Make (can be auto-installed with -InstallDeps)
@@ -141,7 +149,7 @@ function Install-Dependencies {
         Write-Host "  Right-click PowerShell -> Run as Administrator"
         Write-Host ""
         Write-Host "Alternatively, install dependencies manually:"
-        Write-Host "  - ARM GCC Toolchain: https://developer.arm.com/downloads/-/gnu-rm"
+        Write-Host "  - ARM GCC 9.2.1: python scripts\build_ppma.py --install-toolchain"
         Write-Host "  - CMake: https://cmake.org/download/"
         Write-Host "  - Python: https://www.python.org/downloads/"
         Write-Host "  - Git: https://git-scm.com/download/win"
@@ -178,10 +186,6 @@ function Install-Dependencies {
     Write-Info "Installing dependencies via Chocolatey..."
     Write-Host ""
 
-    # Install ARM toolchain
-    Write-Info "Installing ARM GCC toolchain..."
-    choco install gcc-arm-embedded -y
-
     # Install CMake
     Write-Info "Installing CMake..."
     choco install cmake -y
@@ -206,94 +210,49 @@ function Install-Dependencies {
     Write-Info "Installing Ninja build system..."
     choco install ninja -y
 
+    # Refresh environment variables
+    $env:Path = $ToolchainBin + ";" + [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+
+    Invoke-BuildPpma @("--install-toolchain")
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error-Custom "Failed to install ARM GCC"
+        exit 1
+    }
+
     Write-Host ""
     Write-Info "Dependencies installed successfully!"
     Write-Info "You may need to restart your terminal or computer for PATH changes to take effect."
     Write-Host ""
+}
 
-    # Refresh environment variables
-    $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+function Invoke-BuildPpma {
+    param([string[]]$Arguments)
+
+    $python = Get-Command python, python3 -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $python) {
+        Write-Error-Custom "Python not found. Please install Python 3.7+."
+        exit 1
+    }
+    & $python.Source (Join-Path $ScriptDir "build_ppma.py") @Arguments
 }
 
 function Download-MayhemFirmware {
-    Write-Info "Downloading Mayhem firmware..."
-    Write-Host ""
-
-    # Check if git is installed
-    $gitInstalled = $null -ne (Get-Command git -ErrorAction SilentlyContinue)
-
-    if (-not $gitInstalled) {
-        Write-Error-Custom "Git is not installed. Please install git first."
-        Write-Host ""
-        Write-Host "Install with: choco install git"
-        Write-Host "Or download from: https://git-scm.com/download/win"
-        Write-Host ""
-        exit 1
-    }
-
     # Set default path if not specified
     if (-not $MayhemPath) {
         $script:MayhemPath = $DefaultMayhemClonePath
         Write-Info "Using default firmware location: $MayhemPath"
     }
 
-    # Check if directory already exists
-    if (Test-Path $MayhemPath) {
-        Write-Warning-Custom "Directory already exists: $MayhemPath"
-
-        # Check if it's a git repo
-        $gitDir = Join-Path $MayhemPath ".git"
-        if (Test-Path $gitDir) {
-            Write-Info "Updating existing Mayhem firmware..."
-            Push-Location $MayhemPath
-
-            try {
-                git pull
-                git submodule update --init --recursive
-                Write-Info "Firmware updated successfully"
-            } catch {
-                Write-Error-Custom "Failed to update firmware: $_"
-                exit 1
-            } finally {
-                Pop-Location
-            }
-
-            return
-        } else {
-            Write-Error-Custom "Directory exists but is not a git repository"
-            Write-Error-Custom "Please remove or specify a different path with -MayhemPath"
-            exit 1
-        }
+    $fetchArgs = @("--mayhem", $MayhemPath, "--fetch")
+    if ($Release) {
+        $fetchArgs += @("--release", $Release)
     }
+    Invoke-BuildPpma $fetchArgs
 
-    # Clone the firmware
-    Write-Info "Cloning Mayhem firmware from GitHub..."
-    Write-Info "This may take several minutes..."
-    Write-Host ""
-
-    try {
-        git clone --depth 1 https://github.com/portapack-mayhem/mayhem-firmware.git $MayhemPath
-    } catch {
-        Write-Error-Custom "Failed to clone firmware: $_"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error-Custom "Failed to download the firmware"
         exit 1
     }
-
-    # Initialize submodules
-    Write-Info "Initializing submodules..."
-    Push-Location $MayhemPath
-
-    try {
-        git submodule update --init --recursive
-    } catch {
-        Write-Error-Custom "Failed to initialize submodules: $_"
-        exit 1
-    } finally {
-        Pop-Location
-    }
-
-    Write-Host ""
-    Write-Info "Mayhem firmware downloaded successfully to: $MayhemPath"
-    Write-Host ""
 }
 
 function Test-AllDependencies {
@@ -593,245 +552,6 @@ function Build-Libopencm3 {
     }
 }
 
-function Invoke-Integration {
-    Write-Info "Integrating MDK-Predator with Mayhem firmware..."
-
-    $externalDir = Join-Path $MayhemPath "firmware\application\external\mdk_predator"
-    $externalCmake = Join-Path $MayhemPath "firmware\application\external\external.cmake"
-
-    # Create external app directory
-    if (-not (Test-Path $externalDir)) {
-        New-Item -ItemType Directory -Path $externalDir -Force | Out-Null
-    }
-
-    # Copy application files
-    Write-Info "Copying application files..."
-    $appDir = Join-Path $RootDir "app"
-    if (Test-Path $appDir) {
-        Copy-Item -Path "$appDir\*" -Destination $externalDir -Recurse -Force
-    }
-
-    # Copy source files
-    Write-Info "Copying source files..."
-    $srcDir = Join-Path $RootDir "src"
-    $includeDir = Join-Path $RootDir "include"
-
-    if (Test-Path $srcDir) {
-        Copy-Item -Path $srcDir -Destination $externalDir -Recurse -Force
-    }
-    if (Test-Path $includeDir) {
-        Copy-Item -Path $includeDir -Destination $externalDir -Recurse -Force
-    }
-    Copy-Item -Path (Join-Path $RootDir "hal") -Destination $externalDir -Recurse -Force
-
-    # Copy configuration
-    Write-Info "Copying configuration..."
-    $configFile = Join-Path $RootDir "mdk_predator.conf"
-    if (Test-Path $configFile) {
-        Copy-Item -Path $configFile -Destination $externalDir -Force
-    }
-
-    # Register in external.cmake if not already registered
-    Write-Info "Registering MDK-Predator in external.cmake..."
-    if (Test-Path $externalCmake) {
-        $cmakeContent = Get-Content $externalCmake -Raw
-
-        if ($cmakeContent -notmatch "external/mdk_predator/mdk_predator_core\.cpp") {
-            # Backup the original file
-            Copy-Item $externalCmake "$externalCmake.backup" -Force
-
-            # Drop an earlier registration first, so an old layout is replaced
-            $cmakeContent = $cmakeContent -replace '(?m)^.*external/mdk_predator/.*\r?\n', ''
-            $cmakeContent = $cmakeContent -replace '(?m)^[ \t]*#?mdk_predator[ \t]*\r?\n', ''
-
-            # Register MDK-Predator sources
-            $mdkSources = @"
-
-	#mdk_predator
-	external/mdk_predator/main.cpp
-	external/mdk_predator/mdk_predator_app.cpp
-	external/mdk_predator/mdk_predator_core.cpp
-"@
-
-            # Add sources after set(EXTCPPSRC
-            $cmakeContent = $cmakeContent -replace '(set\(EXTCPPSRC)', "`$1$mdkSources"
-
-            # Add to app list after set(EXTAPPLIST
-            $cmakeContent = $cmakeContent -replace '(set\(EXTAPPLIST)', "`$1`n`tmdk_predator"
-
-            # Let the app sources find the library headers
-            $cmakeContent += "`n" + 'set_source_files_properties(external/mdk_predator/mdk_predator_app.cpp external/mdk_predator/mdk_predator_core.cpp external/mdk_predator/main.cpp PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_LIST_DIR}/mdk_predator;${CMAKE_CURRENT_LIST_DIR}/mdk_predator/include")' + "`n"
-
-            # Write back to file
-            Set-Content -Path $externalCmake -Value $cmakeContent
-
-            Write-Info "MDK-Predator registered in external.cmake"
-        } else {
-            Write-Info "MDK-Predator already registered in external.cmake"
-        }
-    }
-
-    Write-Info "Integration complete"
-    Write-Host ""
-}
-
-function Test-FileLinks {
-    Write-Info "Verifying all files are properly linked in Mayhem firmware..."
-
-    $externalDir = Join-Path $MayhemPath "firmware\application\external\mdk_predator"
-    $externalCmake = Join-Path $MayhemPath "firmware\application\external\external.cmake"
-    $verificationFailed = $false
-
-    # Define all required files
-    $requiredCppFiles = @(
-        "main.cpp",
-        "mdk_predator_app.cpp",
-        "mdk_predator_core.cpp"
-    )
-
-    $requiredHppFiles = @(
-        "mdk_predator_app.hpp",
-        "mdk_predator_core.hpp"
-    )
-
-    # Compiled through mdk_predator_core.cpp, so not listed in external.cmake
-    $requiredCFiles = @(
-        "hal\hal.c",
-        "src\mdk_predator.c",
-        "src\automotive\key_fob_analyzer.c",
-        "src\automotive\rolling_code_tester.c",
-        "src\wireless\wifi_analyzer.c",
-        "src\wireless\bluetooth_analyzer.c",
-        "src\wireless\subghz_analyzer.c",
-        "src\crypto\crypto_analyzer.c"
-    )
-
-    $requiredHFiles = @(
-        "hal\hal.h",
-        "include\mdk_predator.h",
-        "include\input_validation.h",
-        "include\automotive\key_fob_analyzer.h",
-        "include\automotive\rolling_code_tester.h",
-        "include\wireless\wifi_analyzer.h",
-        "include\wireless\bluetooth_analyzer.h",
-        "include\wireless\subghz_analyzer.h",
-        "include\crypto\crypto_analyzer.h"
-    )
-
-    $requiredOtherFiles = @(
-        "manifest.json",
-        "mdk_predator.conf"
-    )
-
-    # Check CPP files
-    Write-Info "Checking C++ source files..."
-    foreach ($file in $requiredCppFiles) {
-        $filePath = Join-Path $externalDir $file
-        if (-not (Test-Path $filePath)) {
-            Write-Error-Custom "Missing C++ file: $file"
-            $verificationFailed = $true
-        } else {
-            Write-Info "  ✓ $file"
-        }
-    }
-
-    # Check HPP files
-    Write-Info "Checking C++ header files..."
-    foreach ($file in $requiredHppFiles) {
-        $filePath = Join-Path $externalDir $file
-        if (-not (Test-Path $filePath)) {
-            Write-Error-Custom "Missing C++ header: $file"
-            $verificationFailed = $true
-        } else {
-            Write-Info "  ✓ $file"
-        }
-    }
-
-    # Check C files
-    Write-Info "Checking C source files..."
-    foreach ($file in $requiredCFiles) {
-        $filePath = Join-Path $externalDir $file
-        if (-not (Test-Path $filePath)) {
-            Write-Error-Custom "Missing C file: $file"
-            $verificationFailed = $true
-        } else {
-            Write-Info "  ✓ $file"
-        }
-    }
-
-    # Check H files
-    Write-Info "Checking C header files..."
-    foreach ($file in $requiredHFiles) {
-        $filePath = Join-Path $externalDir $file
-        if (-not (Test-Path $filePath)) {
-            Write-Error-Custom "Missing C header: $file"
-            $verificationFailed = $true
-        } else {
-            Write-Info "  ✓ $file"
-        }
-    }
-
-    # Check other required files
-    Write-Info "Checking configuration files..."
-    foreach ($file in $requiredOtherFiles) {
-        $filePath = Join-Path $externalDir $file
-        if (-not (Test-Path $filePath)) {
-            Write-Error-Custom "Missing file: $file"
-            $verificationFailed = $true
-        } else {
-            Write-Info "  ✓ $file"
-        }
-    }
-
-    # Verify external.cmake registration
-    Write-Info "Verifying external.cmake registration..."
-    $cmakeVerificationFailed = $false
-
-    if (Test-Path $externalCmake) {
-        $cmakeContent = Get-Content $externalCmake -Raw
-
-        # Check if all CPP source files are registered
-        foreach ($file in $requiredCppFiles) {
-            $unixPath = $file -replace '\\', '/'
-            if ($cmakeContent -notmatch "external/mdk_predator/$unixPath") {
-                Write-Error-Custom "File not registered in external.cmake: $file"
-                $cmakeVerificationFailed = $true
-                $verificationFailed = $true
-            }
-        }
-
-        # Check if mdk_predator is registered in EXTAPPLIST
-        if ($cmakeContent -notmatch 'set\s*\(\s*EXTAPPLIST[^\)]*mdk_predator[^\)]*\)') {
-            Write-Error-Custom "mdk_predator not found in EXTAPPLIST in external.cmake"
-            $cmakeVerificationFailed = $true
-            $verificationFailed = $true
-        }
-
-        if (-not $cmakeVerificationFailed) {
-            Write-Info "  ✓ All files registered in external.cmake"
-        }
-    } else {
-        Write-Error-Custom "external.cmake not found!"
-        $verificationFailed = $true
-    }
-
-    # Final verification result
-    if ($verificationFailed) {
-        Write-Host ""
-        Write-Error-Custom "File verification FAILED!"
-        Write-Error-Custom "Some required files are missing or not properly linked."
-        Write-Error-Custom "Please check the error messages above."
-        Write-Host ""
-        exit 1
-    }
-
-    Write-Host ""
-    Write-Info "✓ All files verified successfully!"
-    Write-Info "✓ All files are properly linked in Mayhem firmware"
-    Write-Info "✓ Ready to build MDK-Predator"
-    Write-Host ""
-}
-
 function Invoke-Clean {
     Write-Info "Cleaning build artifacts..."
 
@@ -850,100 +570,20 @@ function Invoke-Clean {
 }
 
 function Invoke-Build {
-    Write-Info "Building PortaPack firmware with MDK-Predator..."
-
-    $buildDir = Join-Path $MayhemPath "build"
-
-    # Create build directory
-    if (-not (Test-Path $buildDir)) {
-        New-Item -ItemType Directory -Path $buildDir -Force | Out-Null
+    $buildArgs = @("--mayhem", $MayhemPath)
+    if ($FirmwareVersion) {
+        $buildArgs += @("--firmware-version", $FirmwareVersion)
     }
+    Invoke-BuildPpma $buildArgs
 
-    # Change to build directory
-    Push-Location $buildDir
-
-    try {
-        # Configure with CMake
-        Write-Info "Running CMake configuration..."
-
-        # Try different generators for better Windows compatibility
-        $generators = @("MinGW Makefiles", "Unix Makefiles", "Ninja")
-        $cmakeSuccess = $false
-        $lastError = ""
-
-        foreach ($generator in $generators) {
-            Write-Info "Trying CMake generator: $generator"
-
-            # Clean CMakeCache if previous attempt failed
-            $cacheFile = Join-Path $buildDir "CMakeCache.txt"
-            if (Test-Path $cacheFile) {
-                Remove-Item $cacheFile -Force -ErrorAction SilentlyContinue
-            }
-
-            # Try to configure with this generator
-            $output = & cmake .. -G $generator 2>&1
-
-            if ($LASTEXITCODE -eq 0) {
-                Write-Info "CMake configuration successful with $generator"
-                $cmakeSuccess = $true
-                break
-            } else {
-                $lastError = $output | Out-String
-                Write-Warning-Custom "Generator $generator failed, trying next..."
-            }
-        }
-
-        if (-not $cmakeSuccess) {
-            Write-Error-Custom "CMake configuration failed with all generators"
-            Write-Host ""
-            Write-Host "Last error:"
-            Write-Host $lastError
-            Write-Host ""
-            Write-Host "Troubleshooting tips:"
-            Write-Host "  1. Make sure make is installed (choco install make)"
-            Write-Host "  2. Install MinGW (choco install mingw)"
-            Write-Host "  3. Install Ninja (choco install ninja)"
-            Write-Host "  4. Make sure ARM toolchain is in PATH"
-            Write-Host "  5. RECOMMENDED: Use WSL for better compatibility"
-            Write-Host "     Run: wsl scripts/build_portapack_app_wsl.sh -i -d"
-            Write-Host ""
-            exit 1
-        }
-
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error-Custom "Build failed"
         Write-Host ""
-
-        # Build application (which includes external apps)
-        Write-Info "Building application and external apps..."
-
-        # Try using cmake --build first (more portable on Windows)
-        Write-Info "Attempting to build with CMake..."
-        & cmake --build . --target application
-
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warning-Custom "CMake build failed, trying make..."
-
-            # Fallback to make if cmake --build fails
-            & make application
-
-            if ($LASTEXITCODE -ne 0) {
-                Write-Error-Custom "Build failed with both cmake and make"
-                Write-Host ""
-                Write-Host "Troubleshooting tips:"
-                Write-Host "  1. Ensure make is installed (choco install make)"
-                Write-Host "  2. Check that ARM toolchain is in PATH"
-                Write-Host "  3. Try running in Git Bash or MSYS2"
-                Write-Host "  4. Consider using WSL for building (see build_portapack_app_wsl.sh)"
-                Write-Host ""
-                exit 1
-            }
-        }
-
+        Write-Host "If the build tools do not work on Windows, use Docker or WSL:"
+        Write-Host "  .\docker-build.ps1"
+        Write-Host "  wsl scripts/build_portapack_app_wsl.sh -i -d"
         Write-Host ""
-        Write-Info "Build complete"
-        Write-Host ""
-
-    } finally {
-        Pop-Location
+        exit 1
     }
 }
 
@@ -1057,7 +697,7 @@ function Main {
     }
 
     # Download firmware if requested
-    if ($DownloadFirmware) {
+    if ($DownloadFirmware -or $Release) {
         Download-MayhemFirmware
     }
 
@@ -1082,8 +722,6 @@ function Main {
     }
 
     # Build process
-    Invoke-Integration
-    Test-FileLinks
     Invoke-Build
     Copy-Output
 

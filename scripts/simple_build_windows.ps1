@@ -39,17 +39,16 @@ OPTIONS:
 
 PREREQUISITES:
     1. Git (https://git-scm.com/download/win)
-    2. ARM GCC Toolchain (https://developer.arm.com/downloads/-/gnu-rm)
+    2. ARM GCC 9.2.1 (python scripts\build_ppma.py --install-toolchain)
     3. CMake 3.16+ (https://cmake.org/download/)
     4. Python 3.7+ (https://www.python.org/downloads/)
     5. Make (via Git Bash, MinGW, or choco install make)
 
 EXAMPLE:
-    # Download firmware first
-    git clone --depth 1 https://github.com/portapack-mayhem/mayhem-firmware.git
-    cd mayhem-firmware
-    git submodule update --init --recursive
-    
+    # Get the compiler and the Mayhem release that is on the device
+    python scripts\build_ppma.py --install-toolchain
+    python scripts\build_ppma.py --mayhem .\mayhem-firmware --fetch --release v3.0.0
+
     # Then build
     .\scripts\simple_build_windows.ps1 -MayhemPath .\mayhem-firmware
 
@@ -91,7 +90,7 @@ if (-not $MayhemPath) {
         Write-Host "`nPlease either:"
         Write-Host "  1. Specify path: -MayhemPath <path>"
         Write-Host "  2. Download first:"
-        Write-Host "     git clone --depth 1 https://github.com/portapack-mayhem/mayhem-firmware.git"
+        Write-Host "     python scripts\build_ppma.py --mayhem build\mayhem-firmware --fetch"
         exit 1
     }
 }
@@ -110,6 +109,8 @@ if (-not (Test-Path $cmakeListsPath)) {
 Write-Success "Mayhem firmware found"
 
 # Step 2: Check dependencies
+$toolchainBin = Join-Path $RootDir "build\toolchain\gcc-arm-none-eabi-9-2019-q4-major\bin"
+$env:Path = $toolchainBin + [IO.Path]::PathSeparator + $env:Path
 Write-Step "Checking dependencies..."
 
 $allGood = $true
@@ -151,102 +152,23 @@ if (-not $allGood) {
     exit 1
 }
 
-# Step 3: Integrate with Mayhem
-Write-Step "Integrating MDK-Predator with Mayhem..."
+# Step 3: Build
+Write-Step "Building the application..."
 
-$externalDir = Join-Path $MayhemPath "firmware\application\external\mdk_predator"
+$python = Get-Command python, python3 -ErrorAction SilentlyContinue | Select-Object -First 1
+& $python.Source (Join-Path $ScriptDir "build_ppma.py") --mayhem $MayhemPath
 
-# Create directory
-if (-not (Test-Path $externalDir)) {
-    New-Item -ItemType Directory -Path $externalDir -Force | Out-Null
-}
-
-# Copy files
-Copy-Item -Path (Join-Path $RootDir "app\*") -Destination $externalDir -Recurse -Force
-Copy-Item -Path (Join-Path $RootDir "src") -Destination $externalDir -Recurse -Force
-Copy-Item -Path (Join-Path $RootDir "include") -Destination $externalDir -Recurse -Force
-Copy-Item -Path (Join-Path $RootDir "hal") -Destination $externalDir -Recurse -Force
-Copy-Item -Path (Join-Path $RootDir "mdk_predator.conf") -Destination $externalDir -Force
-
-Write-Success "Files integrated"
-
-# Step 4: Configure with CMake
-Write-Step "Configuring build with CMake..."
-
-$buildDir = Join-Path $MayhemPath "build"
-if (-not (Test-Path $buildDir)) {
-    New-Item -ItemType Directory -Path $buildDir -Force | Out-Null
-}
-
-Push-Location $buildDir
-
-# Try multiple generators
-$generators = @(
-    @{Name="MinGW Makefiles"; Cmd="mingw32-make"},
-    @{Name="Unix Makefiles"; Cmd="make"},
-    @{Name="Ninja"; Cmd="ninja"}
-)
-
-$configured = $false
-
-foreach ($gen in $generators) {
-    Write-Host "  Trying generator: $($gen.Name)..." -ForegroundColor Gray
-    
-    # Check if build tool is available
-    if (-not (Get-Command $gen.Cmd -ErrorAction SilentlyContinue)) {
-        Write-Host "    $($gen.Cmd) not available, skipping..." -ForegroundColor Gray
-        continue
-    }
-    
-    # Clean cache from previous attempts
-    $cacheFile = Join-Path $buildDir "CMakeCache.txt"
-    if (Test-Path $cacheFile) {
-        Remove-Item $cacheFile -Force -ErrorAction SilentlyContinue
-    }
-    
-    # Try configuration
-    $output = & cmake .. -G $gen.Name 2>&1
-    
-    if ($LASTEXITCODE -eq 0) {
-        Write-Success "Configuration successful with $($gen.Name)"
-        $configured = $true
-        $buildCmd = $gen.Cmd
-        break
-    }
-}
-
-if (-not $configured) {
-    Pop-Location
-    Write-Failure "CMake configuration failed with all generators"
-    Write-Host "`nTroubleshooting:"
-    Write-Host "  1. Install MinGW: choco install mingw"
-    Write-Host "  2. Or install Ninja: choco install ninja"
-    Write-Host "  3. Make sure ARM toolchain is in PATH"
-    Write-Host "`nRECOMMENDED: Use WSL instead"
-    Write-Host "  wsl ./scripts/build_portapack_app_wsl.sh -i -d"
-    exit 1
-}
-
-# Step 5: Build
-Write-Step "Building application and external apps..."
-
-if ($buildCmd -eq "ninja") {
-    & ninja application
-} else {
-    & $buildCmd application
-}
-
-$buildSuccess = $LASTEXITCODE -eq 0
-Pop-Location
-
-if (-not $buildSuccess) {
+if ($LASTEXITCODE -ne 0) {
     Write-Failure "Build failed"
+    Write-Host "`nRECOMMENDED: Use Docker or WSL instead"
+    Write-Host "  .\docker-build.ps1"
+    Write-Host "  wsl ./scripts/build_portapack_app_wsl.sh -i -d"
     exit 1
 }
 
 Write-Success "Build complete"
 
-# Step 6: Copy output
+# Step 4: Copy output
 Write-Step "Copying output files..."
 
 $outputDir = Join-Path $RootDir "build\portapack"

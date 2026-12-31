@@ -237,16 +237,15 @@ Docker provides a pre-configured environment with all ARM toolchain dependencies
 
 Building the external app (`.ppma` file):
 
-1. Requires: Mayhem firmware source
-2. Integrates with: `external.cmake` in firmware
-3. Output: `mdk_predator.ppma` (deployable app file)
-4. **Recommended:** Use `scripts/build_portapack_app.sh` (or `.ps1` for Windows)
+1. Requires: Mayhem firmware source, checked out at the release on the device
+2. Output: `mdk_predator.ppma` (deployable app file)
+3. **Recommended:** Use `scripts/build_portapack_app.sh` (or `.ps1` for Windows)
 
-The build script automatically:
-- Downloads Mayhem firmware (if needed)
-- Copies files to correct location
-- Registers app in external.cmake
-- Builds external app only (fast)
+All build scripts call `scripts/build_ppma.py`, which:
+- Builds the Mayhem release without MDK-Predator, with ARM GCC 9.2.1
+- Links the app against the addresses of that firmware and checks them
+
+**Never** register the app in Mayhem's `external.cmake`: that moves the firmware functions, and the `.ppma` crashes on a released firmware.
 
 ---
 

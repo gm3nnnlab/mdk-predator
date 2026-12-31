@@ -26,6 +26,11 @@ DEFAULT_MAYHEM_CLONE_PATH="$MDK_ROOT/build/mayhem-firmware"
 # Flags
 INSTALL_DEPS=0
 DOWNLOAD_FIRMWARE=0
+MAYHEM_RELEASE=""
+FIRMWARE_VERSION=""
+
+# Compiler that Mayhem releases are built with, once --install-deps got it
+export PATH="$MDK_ROOT/build/toolchain/gcc-arm-none-eabi-9-2019-q4-major/bin:$PATH"
 CLEAN=0
 
 # Functions
@@ -57,7 +62,9 @@ OPTIONS:
     -o, --output PATH          Output directory for built application (default: build/portapack)
     -c, --clean                Clean before building
     -i, --install-deps         Install required dependencies (ARM toolchain, CMake, Python)
-    -d, --download-firmware    Download Mayhem firmware if not present
+    -d, --download-firmware    Download the Mayhem firmware source
+    -r, --release TAG          Mayhem release to download (default: latest stable)
+    -f, --firmware-version V   Version shown on the device, if the source is not at a release
     -h, --help                 Show this help message
 
 EXAMPLES:
@@ -70,6 +77,9 @@ EXAMPLES:
     # Install deps, download firmware, and build in one command
     $0 -i -d
 
+    # Build for the release that is on the device
+    $0 -i -d -r v3.0.0
+
     # Clean build
     $0 -m ~/portapack-mayhem -c
 
@@ -79,7 +89,7 @@ EXAMPLES:
 REQUIREMENTS:
     - WSL with Debian or Ubuntu distribution
     - PortaPack Mayhem firmware source (can be auto-downloaded with -d)
-    - ARM toolchain (arm-none-eabi-gcc) (can be auto-installed with -i)
+    - ARM GCC 9.2.1, the compiler of the Mayhem releases (can be auto-installed with -i)
     - CMake 3.16+ (can be auto-installed with -i)
     - Python 3.7+ (can be auto-installed with -i)
 
@@ -120,12 +130,10 @@ install_dependencies_debian() {
     # Install dependencies
     print_info "Installing ARM toolchain, CMake, Python, and build tools..."
     sudo apt-get install -y \
-        gcc-arm-none-eabi \
-        binutils-arm-none-eabi \
-        libnewlib-arm-none-eabi \
         cmake \
         python3 \
         python3-pip \
+        python3-yaml \
         git \
         make \
         build-essential \
@@ -133,6 +141,8 @@ install_dependencies_debian() {
         lz4 \
         ccache \
         ninja-build
+
+    python3 "$SCRIPT_DIR/build_ppma.py" --install-toolchain
 
     print_info "Dependencies installed successfully"
 }
@@ -156,7 +166,8 @@ install_dependencies() {
         print_error "Cannot detect Linux distribution"
         print_error "Please install dependencies manually:"
         echo ""
-        echo "  sudo apt-get install gcc-arm-none-eabi cmake python3 git make build-essential"
+        echo "  sudo apt-get install cmake python3 python3-yaml git make build-essential lz4"
+        echo "  python3 scripts/build_ppma.py --install-toolchain"
         echo ""
         exit 1
     fi
@@ -228,52 +239,17 @@ check_dependencies() {
 }
 
 download_mayhem_firmware() {
-    print_info "Downloading Mayhem firmware..."
-    echo ""
-
     # Set default path if not specified
     if [ -z "$MAYHEM_PATH" ]; then
         MAYHEM_PATH="$DEFAULT_MAYHEM_CLONE_PATH"
         print_info "Using default firmware location: $MAYHEM_PATH"
     fi
 
-    # Check if directory already exists
-    if [ -d "$MAYHEM_PATH" ]; then
-        print_warning "Directory already exists: $MAYHEM_PATH"
-
-        # Check if it's a git repo
-        if [ -d "$MAYHEM_PATH/.git" ]; then
-            print_info "Updating existing Mayhem firmware..."
-            cd "$MAYHEM_PATH"
-            git pull
-            git submodule update --init --recursive
-            cd - > /dev/null
-            print_info "Firmware updated successfully"
-            echo ""
-            return
-        else
-            print_error "Directory exists but is not a git repository"
-            print_error "Please remove or specify a different path with -m"
-            exit 1
-        fi
+    local args=(--mayhem "$MAYHEM_PATH" --fetch)
+    if [ -n "$MAYHEM_RELEASE" ]; then
+        args+=(--release "$MAYHEM_RELEASE")
     fi
-
-    # Clone the firmware
-    print_info "Cloning Mayhem firmware from GitHub..."
-    print_info "This may take several minutes..."
-    echo ""
-
-    git clone --depth 1 https://github.com/portapack-mayhem/mayhem-firmware.git "$MAYHEM_PATH"
-
-    # Initialize submodules
-    print_info "Initializing submodules..."
-    cd "$MAYHEM_PATH"
-    git submodule update --init --recursive
-    cd - > /dev/null
-
-    echo ""
-    print_info "Mayhem firmware downloaded successfully to: $MAYHEM_PATH"
-    echo ""
+    python3 "$SCRIPT_DIR/build_ppma.py" "${args[@]}"
 }
 
 check_mayhem_path() {
@@ -477,243 +453,15 @@ build_libopencm3() {
     cd "$SCRIPT_DIR"
 }
 
-integrate_with_mayhem() {
-    print_info "Integrating MDK-Predator with Mayhem firmware..."
-
-    local external_dir="$MAYHEM_PATH/firmware/application/external/mdk_predator"
-    local external_cmake="$MAYHEM_PATH/firmware/application/external/external.cmake"
-
-    # Create external app directory
-    mkdir -p "$external_dir"
-
-    # Copy application files
-    print_info "Copying application files..."
-    cp -r "$MDK_ROOT/app"/* "$external_dir/"
-
-    # Copy source files
-    print_info "Copying source files..."
-    cp -r "$MDK_ROOT/src" "$external_dir/"
-    cp -r "$MDK_ROOT/include" "$external_dir/"
-    cp -r "$MDK_ROOT/hal" "$external_dir/"
-
-    # Copy configuration
-    print_info "Copying configuration..."
-    cp "$MDK_ROOT/mdk_predator.conf" "$external_dir/"
-
-    # Register in external.cmake if not already registered
-    print_info "Registering MDK-Predator in external.cmake..."
-    if ! grep -q "external/mdk_predator/mdk_predator_core.cpp" "$external_cmake" 2>/dev/null; then
-        # Backup the original file
-        cp "$external_cmake" "$external_cmake.backup"
-
-        # Find the line with "set(EXTCPPSRC" and add MDK-Predator sources after it
-        # Using a temporary file for safe editing
-        awk '
-            # Drop an earlier registration first, so an old layout is replaced
-            /external\/mdk_predator\// || /^[ \t]*#?mdk_predator[ \t\r]*$/ { next }
-            /^set\(EXTCPPSRC/ {
-                print
-                print "\t#mdk_predator"
-                print "\texternal/mdk_predator/main.cpp"
-                print "\texternal/mdk_predator/mdk_predator_app.cpp"
-                print "\texternal/mdk_predator/mdk_predator_core.cpp"
-                next
-            }
-            /^set\(EXTAPPLIST/ {
-                print
-                print "\tmdk_predator"
-                next
-            }
-            { print }
-            END {
-                print "set_source_files_properties(external/mdk_predator/mdk_predator_app.cpp external/mdk_predator/mdk_predator_core.cpp external/mdk_predator/main.cpp PROPERTIES INCLUDE_DIRECTORIES \"${CMAKE_CURRENT_LIST_DIR}/mdk_predator;${CMAKE_CURRENT_LIST_DIR}/mdk_predator/include\")"
-            }
-        ' "$external_cmake.backup" > "$external_cmake"
-
-        print_info "MDK-Predator registered in external.cmake"
-    else
-        print_info "MDK-Predator already registered in external.cmake"
-    fi
-
-    print_info "Integration complete"
-    echo ""
-}
-
-verify_file_links() {
-    print_info "Verifying all files are properly linked in Mayhem firmware..."
-
-    local external_dir="$MAYHEM_PATH/firmware/application/external/mdk_predator"
-    local external_cmake="$MAYHEM_PATH/firmware/application/external/external.cmake"
-    local verification_failed=0
-
-    # Define all required files
-    local required_cpp_files=(
-        "main.cpp"
-        "mdk_predator_app.cpp"
-        "mdk_predator_core.cpp"
-    )
-
-    local required_hpp_files=(
-        "mdk_predator_app.hpp"
-        "mdk_predator_core.hpp"
-    )
-
-    # Compiled through mdk_predator_core.cpp, so not listed in external.cmake
-    local required_c_files=(
-        "hal/hal.c"
-        "src/mdk_predator.c"
-        "src/automotive/key_fob_analyzer.c"
-        "src/automotive/rolling_code_tester.c"
-        "src/wireless/wifi_analyzer.c"
-        "src/wireless/bluetooth_analyzer.c"
-        "src/wireless/subghz_analyzer.c"
-        "src/crypto/crypto_analyzer.c"
-    )
-
-    local required_h_files=(
-        "hal/hal.h"
-        "include/mdk_predator.h"
-        "include/input_validation.h"
-        "include/automotive/key_fob_analyzer.h"
-        "include/automotive/rolling_code_tester.h"
-        "include/wireless/wifi_analyzer.h"
-        "include/wireless/bluetooth_analyzer.h"
-        "include/wireless/subghz_analyzer.h"
-        "include/crypto/crypto_analyzer.h"
-    )
-
-    local required_other_files=(
-        "manifest.json"
-        "mdk_predator.conf"
-    )
-
-    # Check CPP files
-    print_info "Checking C++ source files..."
-    for file in "${required_cpp_files[@]}"; do
-        if [ ! -f "$external_dir/$file" ]; then
-            print_error "Missing C++ file: $file"
-            verification_failed=1
-        else
-            print_info "  ✓ $file"
-        fi
-    done
-
-    # Check HPP files
-    print_info "Checking C++ header files..."
-    for file in "${required_hpp_files[@]}"; do
-        if [ ! -f "$external_dir/$file" ]; then
-            print_error "Missing C++ header: $file"
-            verification_failed=1
-        else
-            print_info "  ✓ $file"
-        fi
-    done
-
-    # Check C files
-    print_info "Checking C source files..."
-    for file in "${required_c_files[@]}"; do
-        if [ ! -f "$external_dir/$file" ]; then
-            print_error "Missing C file: $file"
-            verification_failed=1
-        else
-            print_info "  ✓ $file"
-        fi
-    done
-
-    # Check H files
-    print_info "Checking C header files..."
-    for file in "${required_h_files[@]}"; do
-        if [ ! -f "$external_dir/$file" ]; then
-            print_error "Missing C header: $file"
-            verification_failed=1
-        else
-            print_info "  ✓ $file"
-        fi
-    done
-
-    # Check other required files
-    print_info "Checking configuration files..."
-    for file in "${required_other_files[@]}"; do
-        if [ ! -f "$external_dir/$file" ]; then
-            print_error "Missing file: $file"
-            verification_failed=1
-        else
-            print_info "  ✓ $file"
-        fi
-    done
-
-    # Verify external.cmake registration
-    print_info "Verifying external.cmake registration..."
-    local cmake_verification_failed=0
-
-    # Check if all source files are registered in external.cmake
-    for file in "${required_cpp_files[@]}"; do
-        if ! grep -q "external/mdk_predator/$file" "$external_cmake"; then
-            print_error "File not registered in external.cmake: $file"
-            cmake_verification_failed=1
-            verification_failed=1
-        fi
-    done
-
-    # Check if mdk_predator is registered in EXTAPPLIST
-    # The list spans many lines, so look inside the whole set(...) block
-    if ! awk '/^set\(EXTAPPLIST/ { f = 1 } f && /^[ \t]*mdk_predator[ \t\r]*$/ { ok = 1 } f && /\)/ { f = 0 } END { exit !ok }' "$external_cmake"; then
-        print_error "mdk_predator not found in EXTAPPLIST registration in external.cmake"
-        cmake_verification_failed=1
-        verification_failed=1
-    fi
-
-    if [ $cmake_verification_failed -eq 0 ]; then
-        print_info "  ✓ All files registered in external.cmake"
-    fi
-
-    # Final verification result
-    if [ $verification_failed -eq 1 ]; then
-        echo ""
-        print_error "File verification FAILED!"
-        print_error "Some required files are missing or not properly linked."
-        print_error "Please check the error messages above."
-        echo ""
-        exit 1
-    fi
-
-    echo ""
-    print_info "✓ All files verified successfully!"
-    print_info "✓ All files are properly linked in Mayhem firmware"
-    print_info "✓ Ready to build MDK-Predator"
-    echo ""
-}
-
 build_application() {
-    print_info "Building PortaPack firmware with MDK-Predator..."
-
-    local build_dir="$MAYHEM_PATH/build"
-
-    # Create build directory
-    mkdir -p "$build_dir"
-    cd "$build_dir"
-
-    # Configure with CMake
-    print_info "Running CMake configuration..."
-    if ! cmake ..; then
-        print_error "CMake configuration failed"
-        exit 1
+    local args=(--mayhem "$MAYHEM_PATH")
+    if [ -n "$FIRMWARE_VERSION" ]; then
+        args+=(--firmware-version "$FIRMWARE_VERSION")
     fi
-
-    echo ""
-
-    # Build application (which includes external apps)
-    print_info "Building application and external apps..."
-    if ! make application; then
+    if ! python3 "$SCRIPT_DIR/build_ppma.py" "${args[@]}"; then
         print_error "Build failed"
         exit 1
     fi
-
-    cd - > /dev/null
-
-    echo ""
-    print_info "Build complete"
-    echo ""
 }
 
 copy_output() {
@@ -807,6 +555,15 @@ while [[ $# -gt 0 ]]; do
             INSTALL_DEPS=1
             shift
             ;;
+        -r|--release)
+            MAYHEM_RELEASE="$2"
+            DOWNLOAD_FIRMWARE=1
+            shift 2
+            ;;
+        -f|--firmware-version)
+            FIRMWARE_VERSION="$2"
+            shift 2
+            ;;
         -d|--download-firmware)
             DOWNLOAD_FIRMWARE=1
             shift
@@ -870,8 +627,6 @@ if [ $CLEAN -eq 1 ]; then
 fi
 
 # Build process
-integrate_with_mayhem
-verify_file_links
 build_application
 copy_output
 

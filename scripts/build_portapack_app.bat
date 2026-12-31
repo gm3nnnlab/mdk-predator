@@ -43,6 +43,30 @@ if /i "%~1"=="--output" (
     shift
     goto parse_args
 )
+if /i "%~1"=="-r" (
+    set PS_ARGS=%PS_ARGS% -Release "%~2"
+    shift
+    shift
+    goto parse_args
+)
+if /i "%~1"=="--release" (
+    set PS_ARGS=%PS_ARGS% -Release "%~2"
+    shift
+    shift
+    goto parse_args
+)
+if /i "%~1"=="-f" (
+    set PS_ARGS=%PS_ARGS% -FirmwareVersion "%~2"
+    shift
+    shift
+    goto parse_args
+)
+if /i "%~1"=="--firmware-version" (
+    set PS_ARGS=%PS_ARGS% -FirmwareVersion "%~2"
+    shift
+    shift
+    goto parse_args
+)
 if /i "%~1"=="-c" set PS_ARGS=%PS_ARGS% -Clean
 if /i "%~1"=="--clean" set PS_ARGS=%PS_ARGS% -Clean
 if /i "%~1"=="-i" set PS_ARGS=%PS_ARGS% -InstallDeps

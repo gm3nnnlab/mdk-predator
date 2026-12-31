@@ -76,7 +76,8 @@ scripts\simple_build_windows.bat -m mayhem-firmware
 Updated Chocolatey package installation to include:
 - `mingw` - Provides MinGW make and GCC tools
 - `ninja` - Alternative build system that's often more reliable on Windows
-- Existing packages: `gcc-arm-embedded`, `cmake`, `python`, `git`, `make`
+- ARM GCC 9.2.1 from ARM, the compiler of the Mayhem releases (installed into `build/toolchain`)
+- Existing packages: `cmake`, `python`, `git`, `make`
 
 ## How to Use
 
@@ -96,10 +97,9 @@ Updated Chocolatey package installation to include:
 ### Option 2: Use the New Simple Script
 
 ```powershell
-# First, download Mayhem firmware manually:
-git clone --depth 1 https://github.com/portapack-mayhem/mayhem-firmware.git
-cd mayhem-firmware
-git submodule update --init --recursive
+# First, get the compiler and the Mayhem release that is on the device:
+python scripts\build_ppma.py --install-toolchain
+python scripts\build_ppma.py --mayhem .\mayhem-firmware --fetch --release v3.0.0
 
 # Then build:
 .\scripts\simple_build_windows.ps1 -MayhemPath .\mayhem-firmware

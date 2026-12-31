@@ -30,60 +30,30 @@ Use the provided build scripts which handle all integration automatically:
 ./scripts/build_portapack_app_wsl.sh --install-deps --download-firmware
 ```
 
-The scripts automatically:
-1. Download the Mayhem firmware (if needed)
-2. Copy all MDK-Predator files to the correct location
-3. **Register MDK-Predator in the external.cmake file**
-4. **Verify all files are properly linked before building**
-5. Build only the external application (fast)
-6. Generate the `mdk_predator.ppma` file
+The scripts call `scripts/build_ppma.py`, which will:
+1. Get the Mayhem release source, if asked (latest stable, or the one given with `--release`)
+2. Build that firmware **without** MDK-Predator, with the compiler Mayhem uses (ARM GCC 9.2.1)
+3. Compile the app and link it against the function addresses of that firmware
+4. Check that every address the app uses belongs to the right firmware function
+5. Write `mdk_predator.ppma`
 
-### Manual Integration (Advanced)
+The `.ppma` runs only on the Mayhem release it was built for, on a HackRF with PortaPack (not PortaRF or HackRF Pro). Check the version on the device and give that release, for example:
 
-If you prefer to integrate manually:
+```bash
+./scripts/build_portapack_app.sh --install-deps --release v3.0.0
+```
 
-1. Copy the MDK-Predator app files to your PortaPack Mayhem source:
-   ```bash
-   cp -r app/* /path/to/mayhem-firmware/firmware/application/external/mdk_predator/
-   ```
+Nightly builds work too: `--release nightly-tag-2026-12-31`.
 
-2. Copy the MDK-Predator library and headers:
-   ```bash
-   cp -r src /path/to/mayhem-firmware/firmware/application/external/mdk_predator/
-   cp -r include /path/to/mayhem-firmware/firmware/application/external/mdk_predator/
-   cp -r hal /path/to/mayhem-firmware/firmware/application/external/mdk_predator/
-   ```
+Do not add the app to Mayhem's `external.cmake`. Building it as part of the firmware moves the firmware functions, and the resulting `.ppma` then crashes on a released firmware.
 
-3. **Register MDK-Predator in external.cmake:**
-   
-   Edit `/path/to/mayhem-firmware/firmware/application/external/external.cmake`:
-   
-   Add to `EXTCPPSRC`:
-   ```cmake
-   #mdk_predator
-   external/mdk_predator/main.cpp
-   external/mdk_predator/mdk_predator_app.cpp
-   external/mdk_predator/mdk_predator_core.cpp
-   ```
+### Running the Build Tool Directly
 
-   Add at the end of the file, so the app finds the library headers:
-   ```cmake
-   set_source_files_properties(external/mdk_predator/mdk_predator_app.cpp external/mdk_predator/mdk_predator_core.cpp external/mdk_predator/main.cpp PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_LIST_DIR}/mdk_predator;${CMAKE_CURRENT_LIST_DIR}/mdk_predator/include")
-   ```
-   
-   Add to `EXTAPPLIST`:
-   ```cmake
-   mdk_predator
-   ```
-
-4. Build the application (which includes external apps):
-   ```bash
-   cd /path/to/mayhem-firmware
-   mkdir build
-   cd build
-   cmake ..
-   make application
-   ```
+```bash
+python3 scripts/build_ppma.py --install-toolchain
+python3 scripts/build_ppma.py --mayhem build/mayhem-firmware --fetch --release v3.0.0
+python3 scripts/build_ppma.py --mayhem build/mayhem-firmware
+```
 
 ### Output
 
