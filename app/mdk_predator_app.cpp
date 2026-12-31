@@ -29,7 +29,7 @@ static const Style app_style{
 
 // Orange means one thing: read this before trusting the screen. Status lines only,
 // it is too faint on the firmware's grey buttons.
-static const Style notice_style{
+static const Style s_notice_style{
     .font = font::fixed_8x16,
     .background = BACKGROUND_COLOR,
     .foreground = ACCENT_COLOR,
@@ -78,7 +78,7 @@ MDKPredatorView::MDKPredatorView(NavigationView& nav)
         log_message("");
         log_message("Select a security module:");
     } else {
-        text_status.set_style(&notice_style);
+        text_status.set_style(&s_notice_style);
         text_status.set("Status: Init failed");
         log_message("ERROR: Failed to initialize MDK-Predator");
         log_message("Check hardware connections");
@@ -137,7 +137,7 @@ AutomotiveView::AutomotiveView(NavigationView& nav)
     });
     apply_theme(*this, console);
 
-    text_status.set_style(&notice_style);
+    text_status.set_style(&s_notice_style);
     text_status.set(DEMO_STATUS);
 
     button_key_fob.on_select = [this](Button&) {
@@ -231,7 +231,7 @@ WiFiView::WiFiView(NavigationView& nav)
     });
     apply_theme(*this, console);
 
-    text_status.set_style(&notice_style);
+    text_status.set_style(&s_notice_style);
     text_status.set(DEMO_STATUS);
 
     button_scan.on_select = [this](Button&) {
@@ -329,7 +329,7 @@ BluetoothView::BluetoothView(NavigationView& nav)
     });
     apply_theme(*this, console);
 
-    text_status.set_style(&notice_style);
+    text_status.set_style(&s_notice_style);
     text_status.set(DEMO_STATUS);
 
     button_scan.on_select = [this](Button&) {
@@ -430,7 +430,7 @@ SubGHzView::SubGHzView(NavigationView& nav)
     });
     apply_theme(*this, console);
 
-    text_status.set_style(&notice_style);
+    text_status.set_style(&s_notice_style);
     text_status.set(DEMO_STATUS);
 
     button_spectrum.on_select = [this](Button&) {
@@ -547,7 +547,7 @@ CryptoView::CryptoView(NavigationView& nav)
     });
     apply_theme(*this, console);
 
-    text_status.set_style(&notice_style);
+    text_status.set_style(&s_notice_style);
     text_status.set(DEMO_STATUS);
 
     button_identify.on_select = [this](Button&) {

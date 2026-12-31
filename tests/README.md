@@ -100,7 +100,7 @@ make test-clean
 
 ### Integration Tests (24 assertions)
 - **test_mdk_integration.c**: Tests for system integration
-- **test_ui_layout.c**: Checks that PortaPack app widgets are on screen and do not overlap
+- **test_ui_layout.c**: Checks that PortaPack app widgets are on screen and do not overlap, and that headings and notices keep their colors
   - Module initialization and coordination
   - Status management
   - Module switching
