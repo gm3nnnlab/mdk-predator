@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Build scripts: `EXTAPPLIST` check failed on Mayhem's multi-line list, and the finished `.ppma` was looked for in the wrong folder
 
 ### Added
+- DEMO notice on every module screen and after every sample result: the app prints built-in samples and does not read the radio yet
 - UI layout tests that check every widget is on screen and none overlap
 
 ## [1.0.0] - 2025-10-22

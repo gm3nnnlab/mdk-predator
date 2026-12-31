@@ -93,7 +93,9 @@ The build process will generate:
 
 ## Features
 
-The application provides a complete UI for all MDK-Predator modules with interactive functionality:
+The application provides a complete UI for all MDK-Predator modules.
+
+**Demo data:** the modules print built-in sample results and do not read the radio yet. Every module screen shows "DEMO: sample results only", and each result ends with "DEMO: sample data, not real".
 
 ### Main Menu
 - Automotive Security

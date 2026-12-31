@@ -14,6 +14,11 @@
 
 namespace ui::external_app::mdk_predator {
 
+// The modules print built-in samples, the radio is never read. The status line
+// stays on screen while the log scrolls. Drop both once a module shows real data.
+static constexpr char DEMO_STATUS[] = "DEMO: sample results only";
+static constexpr char DEMO_LOG[] = "DEMO: sample data, not real";
+
 // View::paint() fills with the style's background, and child widgets inherit it.
 // The foreground stays white: TEXT_COLOR is too faint on the firmware's grey buttons.
 static const Style app_style{
@@ -123,7 +128,7 @@ AutomotiveView::AutomotiveView(NavigationView& nav)
     });
     apply_theme(*this, console);
 
-    text_status.set("Automotive Module");
+    text_status.set(DEMO_STATUS);
 
     button_key_fob.on_select = [this](Button&) {
         this->start_key_fob_analyzer();
@@ -161,6 +166,7 @@ void AutomotiveView::start_key_fob_analyzer() {
         console.writeln("Frequency: 433.92 MHz");
         console.writeln("Bandwidth: 200 kHz");
         console.writeln("Waiting for signals...");
+        console.writeln(DEMO_LOG);
         text_frequency.set("Freq: 433.92 MHz");
         update_signal_display();
     } else {
@@ -193,6 +199,7 @@ void AutomotiveView::start_rolling_code_tester() {
     console.writeln("Counter increment: +1");
     console.writeln("Encryption: KeeLoq");
     console.writeln("Replay protected: Yes");
+    console.writeln(DEMO_LOG);
 }
 
 void AutomotiveView::focus() {
@@ -214,7 +221,7 @@ WiFiView::WiFiView(NavigationView& nav)
     });
     apply_theme(*this, console);
 
-    text_status.set("WiFi Module");
+    text_status.set(DEMO_STATUS);
 
     button_scan.on_select = [this](Button&) {
         this->start_network_scan();
@@ -225,6 +232,7 @@ WiFiView::WiFiView(NavigationView& nav)
             console.writeln("Analyzing network security...");
             console.writeln("WPA2: Strong encryption");
             console.writeln("WEP: Weak encryption");
+            console.writeln(DEMO_LOG);
         } else {
             console.writeln("No networks to analyze");
         }
@@ -276,6 +284,7 @@ void WiFiView::start_network_scan() {
         update_scan_display();
         console.writeln("");
         console.writeln("Scan complete!");
+        console.writeln(DEMO_LOG);
         is_scanning = false;
         button_scan.set_text("Start Scan");
         text_scan_status.set("Status: Complete");
@@ -309,7 +318,7 @@ BluetoothView::BluetoothView(NavigationView& nav)
     });
     apply_theme(*this, console);
 
-    text_status.set("Bluetooth Module");
+    text_status.set(DEMO_STATUS);
 
     button_scan.on_select = [this](Button&) {
         this->start_device_scan();
@@ -322,6 +331,7 @@ BluetoothView::BluetoothView(NavigationView& nav)
             console.writeln("- Generic Access");
             console.writeln("- Device Information");
             console.writeln("- Battery Service");
+            console.writeln(DEMO_LOG);
         } else {
             console.writeln("No devices to enumerate");
         }
@@ -373,6 +383,7 @@ void BluetoothView::start_device_scan() {
         update_scan_display();
         console.writeln("");
         console.writeln("Scan complete!");
+        console.writeln(DEMO_LOG);
         is_scanning = false;
         button_scan.set_text("Start Scan");
         text_scan_status.set("Status: Complete");
@@ -407,7 +418,7 @@ SubGHzView::SubGHzView(NavigationView& nav)
     });
     apply_theme(*this, console);
 
-    text_status.set("SubGHz RF Module");
+    text_status.set(DEMO_STATUS);
 
     button_spectrum.on_select = [this](Button&) {
         this->start_spectrum_scan();
@@ -423,6 +434,7 @@ SubGHzView::SubGHzView(NavigationView& nav)
             console.writeln("Protocol: ASK/OOK");
             console.writeln("Frequency: 433.92 MHz");
             console.writeln("Pulse width: 250us");
+            console.writeln(DEMO_LOG);
         } else {
             console.writeln("No signals to decode");
         }
@@ -464,6 +476,7 @@ void SubGHzView::start_spectrum_scan() {
         console.writeln("868.3 MHz: -67 dBm");
         console.writeln("");
         console.writeln("Scan complete!");
+        console.writeln(DEMO_LOG);
         is_scanning = false;
         button_spectrum.set_text("Spectrum Scanner");
     } else {
@@ -489,6 +502,7 @@ void SubGHzView::start_signal_capture() {
     console.writeln("Frequency: 433.92 MHz");
     console.writeln("Duration: 125ms");
     console.writeln("Pulses: 48");
+    console.writeln(DEMO_LOG);
     signals_captured++;
     update_activity_display();
     is_capturing = false;
@@ -520,7 +534,7 @@ CryptoView::CryptoView(NavigationView& nav)
     });
     apply_theme(*this, console);
 
-    text_status.set("Crypto Analysis Module");
+    text_status.set(DEMO_STATUS);
 
     button_identify.on_select = [this](Button&) {
         this->start_algorithm_identify();
@@ -545,6 +559,7 @@ void CryptoView::start_algorithm_identify() {
     console.writeln("S-box structure: AES");
     console.writeln("");
     console.writeln("Identified: AES-128");
+    console.writeln(DEMO_LOG);
     text_algorithm.set("Algorithm: AES-128");
     has_data = true;
 }
@@ -566,6 +581,7 @@ void CryptoView::start_entropy_analysis() {
         console.writeln("");
         console.writeln("Entropy: 7.98 bits/byte");
         console.writeln("Quality: Excellent");
+        console.writeln(DEMO_LOG);
         text_entropy_value.set("Entropy: 7.98 bits/byte");
         has_data = true;
     } else {
